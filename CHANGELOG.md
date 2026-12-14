@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The project is now called **AI Subscription Manager** in the README, its pictures and release titles. The app inside the disk image keeps the name Subscription Manager until the next release.
+
 ## 2.1.0
 
 - Renamed **Subscription Manager** (the repository is now `openai-anthropic-subscription-manager`). Installing it replaces the older "OpenAI Account Switch" app; saved logins and settings are kept.

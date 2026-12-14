@@ -6,7 +6,7 @@ cask "subscription-manager" do
   sha256 :no_check # Each release publishes its SHA-256 next to the disk image.
 
   url "https://github.com/adrienbeyk/openai-anthropic-subscription-manager/releases/download/v#{version}/SubscriptionManager.dmg"
-  name "OpenAI & Anthropic Subscription Manager"
+  name "AI Subscription Manager"
   desc "Switch between and use several OpenAI and Anthropic subscriptions"
   homepage "https://github.com/adrienbeyk/openai-anthropic-subscription-manager"
 
@@ -19,7 +19,7 @@ cask "subscription-manager" do
   zap trash: "~/.ai-account-switcher"
 
   caveats <<~EOS
-    Subscription Manager is open source and not notarized by Apple.
+    AI Subscription Manager is open source and not notarized by Apple.
     If macOS says it cannot be opened, open System Settings > Privacy & Security
     and click "Open Anyway" once.
     Saved Codex logins stay in ~/.codex-accounts until you remove them.

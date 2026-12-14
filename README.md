@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/logo.png" width="128" alt="Subscription Manager logo: two overlapping squares, one green and one coral, sharing one conversation">
+  <img src="docs/logo.png" width="128" alt="AI Subscription Manager logo: two overlapping squares, one green and one coral, sharing one conversation">
 </p>
 
-<h1 align="center">OpenAI & Anthropic Subscription Manager</h1>
+<h1 align="center">AI Subscription Manager</h1>
 
 <p align="center">
   <b>Use multiple OpenAI and Anthropic subscriptions at the same time, on the same Mac,<br>with the same history, context and settings.</b><br>
@@ -33,7 +33,7 @@
 
 You pay for more than one AI plan: a work account and a personal one, or OpenAI and Anthropic both. Until now, using another account meant signing out, signing in again, and leaving your chats and context behind.
 
-Subscription Manager keeps every account one click away and lets them run **at the same time**, each in its own window, **on the same Mac**, with **the same history, context and settings**. Pick up any chat where you left off, on any account.
+AI Subscription Manager keeps every account one click away and lets them run **at the same time**, each in its own window, **on the same Mac**, with **the same history, context and settings**. Pick up any chat where you left off, on any account.
 
 ## How it works
 
