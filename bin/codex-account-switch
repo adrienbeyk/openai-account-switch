@@ -4,23 +4,30 @@
 #
 # How it works: the app keeps credentials in $CODEX_HOME/auth.json (default
 # ~/.codex/auth.json) and all conversations in the same folder. Swapping
-# auth.json between saved profiles — with the app fully stopped — changes the
-# signed-in account; the conversation store is untouched, so both accounts see
-# the same history.
+# auth.json between saved profiles changes the signed-in account. Account-scoped
+# local project metadata is merged before restart; history databases stay untouched.
 #
 # Profiles live in ~/.codex-accounts/<name>/auth.json (chmod 600).
 #
 # Not affiliated with OpenAI. Use at your own risk; keep a backup of ~/.codex.
 set -u
+umask 077
 export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 
 CODEX_HOME_DIR="${CODEX_HOME:-$HOME/.codex}"
 STORE="${CODEX_ACCOUNTS_DIR:-$HOME/.codex-accounts}"
 ACTIVE_FILE="$STORE/active"
 QUIT_TIMEOUT=25
+SCRIPT_DIR="${0:A:h}"
 
 err()  { print -r -- "error: $*" >&2; exit 1 }
 note() { print -r -- "$*" >&2 }
+
+project_state() {
+  [ -f "$SCRIPT_DIR/codex-project-state.py" ] || err "project-state helper missing; reinstall the complete app"
+  /usr/bin/python3 "$SCRIPT_DIR/codex-project-state.py" "$@" \
+    --home "$CODEX_HOME_DIR" --store "$STORE"
+}
 
 find_app() {
   local c
@@ -35,6 +42,95 @@ app_exe() {
   local app="$1" name
   name=$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist" 2>/dev/null) || return 1
   print -r -- "$app/Contents/MacOS/$name"
+}
+
+# Latest rate-limit snapshot, read from the newest session rollout files.
+# The Codex agent logs its rate limits locally as it works; this is a pure
+# local read (no network, no tokens). Emits one JSON line or nothing.
+latest_quota_json() {
+  /usr/bin/python3 - "$CODEX_HOME_DIR/sessions" <<'PY' 2>/dev/null
+import json, os, sys
+base = sys.argv[1]
+files = []
+for root, _, fs in os.walk(base):
+    for f in fs:
+        if f.endswith(".jsonl"):
+            p = os.path.join(root, f)
+            try: files.append((os.path.getmtime(p), p))
+            except OSError: pass
+files.sort(reverse=True)
+# Newest snapshot that carries actual window data. Exhausted/idle runs write
+# all-null markers, which tell us nothing; percentages + resets_at do.
+for _, p in files[:300]:
+    last = None
+    try:
+        with open(p, "rb") as fh:
+            size = fh.seek(0, 2)
+            fh.seek(max(0, size - 2_000_000))
+            tail = fh.read().decode("utf-8", errors="ignore")
+        for line in tail.splitlines():
+            if '"rate_limits"' not in line or '"used_percent"' not in line: continue
+            try: d = json.loads(line)
+            except Exception: continue
+            pay = d.get("payload") or {}
+            rl = pay.get("rate_limits") or (pay.get("info") or {}).get("rate_limits")
+            if isinstance(rl, dict) and isinstance(rl.get("primary"), dict) and rl["primary"].get("used_percent") is not None:
+                last = (d.get("timestamp"), rl)
+        if last:
+            print(json.dumps({"ts": last[0], "rate_limits": last[1]})); break
+    except Exception: pass
+PY
+}
+
+# Render a snapshot JSON string ($1) as "compact|tooltip|epoch" display strings.
+quota_render() {
+  /usr/bin/python3 - "$1" <<'PY' 2>/dev/null
+import json, sys
+from datetime import datetime, timezone
+try: d = json.loads(sys.argv[1])
+except Exception: sys.exit(0)
+rl = d.get("rate_limits") or {}
+ts = d.get("ts") or ""
+def when(ep):
+    if not ep: return "?"
+    return datetime.fromtimestamp(ep).strftime("%a %H:%M")
+def win(w, label):
+    if not isinstance(w, dict): return None, None
+    pct = w.get("used_percent")
+    if pct is None: return None, None
+    return f"{label} {round(pct)}%", f"{label} window: {round(pct)}% used, resets {when(w.get('resets_at'))}"
+parts, tips = [], []
+p_c, p_t = win(rl.get("primary"), "wk" if (rl.get("primary") or {}).get("window_minutes", 0) > 3000 else "5h")
+s_c, s_t = win(rl.get("secondary"), "5h" if (rl.get("secondary") or {}).get("window_minutes", 10**9) < 3000 else "wk")
+for c, t in ((s_c, s_t), (p_c, p_t)):
+    if c: parts.append(c); tips.append(t)
+if not parts: sys.exit(0)
+try:
+    tsdisp = datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().strftime("%b %d %H:%M")
+    epoch = int(datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp())
+except Exception:
+    tsdisp, epoch = ts, 0
+print(" / ".join(parts) + "|" + "; ".join(tips) + f" (as of {tsdisp})|{epoch}")
+PY
+}
+
+# Attribute + persist the latest snapshot to a profile, but only if the
+# snapshot is newer than the last account switch (else it belongs to an
+# earlier account's activity window).
+capture_quota_for() {
+  local name="$1" snap ep marker
+  snap=$(latest_quota_json); [ -n "$snap" ] || return 0
+  ep=$(quota_render "$snap" | cut -d'|' -f3); [ -n "$ep" ] || return 0
+  marker=0; [ -f "$STORE/.last_switch_at" ] && marker=$(cat "$STORE/.last_switch_at")
+  if [ "$ep" -gt "$marker" ] 2>/dev/null || [ "$marker" = "0" ]; then
+    mkdir -p "$STORE/$name"
+    print -r -- "$snap" > "$STORE/$name/quota.json"
+  fi
+}
+
+profile_quota_display() {  # $1 = profile name; echoes "compact|tooltip" or nothing
+  local f="$STORE/$1/quota.json"
+  [ -f "$f" ] && quota_render "$(cat "$f")" | cut -d'|' -f1,2
 }
 
 # Extract a claim (email/plan) from the id_token JWT inside an auth.json.
@@ -99,13 +195,20 @@ save_current_into() {
 cmd_list() {
   ensure_store
   local json="${1:-}" act; act=$(active_name)
+  # refresh the active profile's stored quota from the latest local activity
+  [ -n "$act" ] && capture_quota_for "$act"
   if [ "$json" = "--json" ]; then
     local first=1; printf '{"active":"%s","profiles":[' "$act"
     for d in "$STORE"/*(N/); do
       local n=$(basename "$d")
       [ -f "$d/auth.json" ] || continue
+      local disp=$(profile_quota_display "$n")
+      local q="${disp%%|*}"
+      local qt="${disp#*|}"
+      [ "$q" = "$disp" ] && qt=""
       [ $first -eq 0 ] && printf ','
-      printf '{"name":"%s","identity":"%s"}' "$n" "$(auth_identity "$d/auth.json")"
+      printf '{"name":"%s","identity":"%s","quota":"%s","quota_detail":"%s"}' \
+        "$n" "$(auth_identity "$d/auth.json")" "$q" "$qt"
       first=0
     done
     printf ']}\n'
@@ -114,7 +217,12 @@ cmd_list() {
     for d in "$STORE"/*(N/); do
       local n=$(basename "$d"); [ -f "$d/auth.json" ] || continue
       local mark="  "; [ "$n" = "$act" ] && mark="* "
-      print -r -- "$mark$n — $(auth_identity "$d/auth.json")"
+      local disp=$(profile_quota_display "$n")
+      if [ -n "$disp" ]; then
+        print -r -- "$mark$n — $(auth_identity "$d/auth.json") — ${disp#*|}"
+      else
+        print -r -- "$mark$n — $(auth_identity "$d/auth.json")"
+      fi
     done
     print -r -- "live: $(auth_identity "$CODEX_HOME_DIR/auth.json")"
   fi
@@ -154,30 +262,33 @@ cmd_switch() {
   local app; app=$(find_app) || err "Codex desktop app not found"
   local act; act=$(active_name)
   local was_running=0; app_is_running && was_running=1
-
+  # Validate the state and merge before stopping anything. No files change here.
+  project_state switch "$target" >/dev/null || return 1
   stop_app "$app"
-
-  # keep the freshest tokens of the outgoing account
-  if [ -f "$CODEX_HOME_DIR/auth.json" ]; then
-    if [ -n "$act" ] && [ "$act" != "$target" ]; then
-      save_current_into "$act"
-    elif [ -z "$act" ]; then
-      save_current_into "recovered-$(date +%y%m%d%H%M%S)"
-      note "live account was not a saved profile; preserved it as a recovery profile"
-    fi
-  fi
-
-  # atomic install of the target credentials
-  local tmp="$CODEX_HOME_DIR/.auth.json.switch-tmp"
-  cp "$STORE/$target/auth.json" "$tmp"
-  chmod 600 "$tmp"
-  mv -f "$tmp" "$CODEX_HOME_DIR/auth.json"
-  print -r -- "$target" > "$ACTIVE_FILE"
+  [ -n "$act" ] && capture_quota_for "$act"
+  # One checked, backed-up transaction handles state, tokens, and the marker.
+  project_state switch "$target" --apply || return 1
 
   if [ $was_running -eq 1 ] || [ "${2:-}" = "--launch" ]; then
     open -a "$app"
   fi
   note "switched to '$target' ($(auth_identity "$STORE/$target/auth.json"))"
+}
+
+cmd_repair_projects() {
+  local source="${1:?usage: codex-account-switch repair-projects <source-profile> [--plan]}"
+  case "${2:-}" in ""|--plan) ;; *) err "expected --plan or no option" ;; esac
+  project_state repair "$source" >/dev/null || return 1
+  if [ "${2:-}" = "--plan" ]; then
+    project_state repair "$source"
+    return $?
+  fi
+  local app; app=$(find_app) || err "Codex desktop app not found"
+  local was_running=0; app_is_running && was_running=1
+  stop_app "$app"
+  project_state repair "$source" --apply || return 1
+  if [ $was_running -eq 1 ]; then open -a "$app"; fi
+  note "restored local project metadata; account and history databases unchanged"
 }
 
 cmd_doctor() {
@@ -190,13 +301,33 @@ cmd_doctor() {
   app_is_running && print -r -- "app state: running" || print -r -- "app state: stopped"
 }
 
+cmd_quota() {
+  local act; act=$(active_name)
+  [ -n "$act" ] && capture_quota_for "$act"
+  print -r -- "live account: ${act:-unknown} ($(auth_identity "$CODEX_HOME_DIR/auth.json"))"
+  local snap; snap=$(latest_quota_json)
+  if [ -n "$snap" ]; then
+    print -r -- "latest local rate-limit snapshot: $(quota_render "$snap" | cut -d'|' -f2)"
+  else
+    print -r -- "no rate-limit snapshot found in recent session files (run any Codex task once, then retry)"
+  fi
+  for d in "$STORE"/*(N/); do
+    local n=$(basename "$d")
+    local disp=$(profile_quota_display "$n")
+    [ -n "$disp" ] && print -r -- "  $n: ${disp#*|}"
+  done
+}
+
 case "${1:-}" in
   list)    shift; cmd_list "$@" ;;
   current) cmd_current ;;
   save)    shift; cmd_save "$@" ;;
   add)     shift; cmd_add "$@" ;;
   switch)  shift; cmd_switch "$@" ;;
+  quota)   cmd_quota ;;
   doctor)  cmd_doctor ;;
+  repair-projects) shift; cmd_repair_projects "$@" ;;
+  version) print -r -- "1.2.0" ;;
   *) cat >&2 <<'EOF'
 codex-account-switch — account switching for the OpenAI Codex macOS desktop app
 
@@ -204,9 +335,12 @@ usage:
   codex-account-switch save <name>     save the currently signed-in account as a profile
   codex-account-switch add <name>      sign a new account in (browser) and save it
   codex-account-switch switch <name>   stop app, swap credentials, relaunch — conversations stay
-  codex-account-switch list [--json]   show profiles (* = active)
+  codex-account-switch list [--json]   show profiles (* = active) with last-known quota
   codex-account-switch current         active profile + live identity
+  codex-account-switch quota           tier + rate-limit status (from local activity logs)
   codex-account-switch doctor          sanity checks
+  codex-account-switch repair-projects <profile> [--plan]  restore local project links
+  codex-account-switch version         installed script version
 EOF
      exit 2 ;;
 esac

@@ -1,90 +1,77 @@
-# OpenAI Account Switch
+# OpenAI & Anthropic Account Switcher
 
-**Switch ChatGPT accounts in the OpenAI Codex desktop app in one click. Keep every conversation.**
+One menu bar app. Separate provider handlers. Existing Codex behavior is retained.
 
-![Platform](https://img.shields.io/badge/platform-macOS%2012%2B-black)
-![Built with](https://img.shields.io/badge/built%20with-Swift%20%2B%20zsh-orange)
-![License](https://img.shields.io/badge/license-MIT-green)
-![Dependencies](https://img.shields.io/badge/dependencies-zero-blue)
+The OpenAI side delegates to the existing `codex-account-switch` 1.2.0 engine without changing either engine file. The Anthropic side has its own private storage, backup checks, compatibility gate and recovery journal. Credentials never cross providers.
 
-Hit your Codex quota mid-task? Juggling a work and a personal account? The Codex app makes you log out and log back in by hand, and there is no account switcher. This tool puts one in your menu bar.
+## Install
 
-Click the icon. Pick the account. The app restarts signed into it, with your full conversation history exactly where you left it. Three seconds, zero re-setup.
+Requires macOS 12+, Xcode command line tools and Python 3.
 
-## Why people want this
-
-- **Quota tag-team.** One plan runs dry, you flip to the other and keep working.
-- **Work / personal separation.** Same machine, same app, two identities, one click apart.
-- **One history.** Both accounts see the same local conversations, because nothing about your data moves. Only the credentials change.
-
-## Features
-
-- 🖱 **Menu bar native.** A tiny Swift app (105 KB, zero dependencies). Checkmark shows the live account.
-- 🔁 **True switching.** Quits the app, swaps credentials, relaunches. It also kills the app's hidden background agent that survives quitting and would otherwise keep serving the old account.
-- 💬 **Conversations untouched.** No databases edited, no files migrated, no app internals patched. Update-proof by design.
-- 🔐 **Token hygiene.** Profiles stored with `600` permissions. Identity labels come from decoding public JWT claims locally. Token material is never printed or transmitted.
-- ⌨️ **Full CLI included.** Everything the menu does, scriptable: `codex-account-switch switch work`.
-- 🛟 **Loss-proof swaps.** The outgoing account's freshest tokens are always saved back to its profile first, and unknown live credentials are preserved as a recovery profile, never overwritten.
-
-## Install (30 seconds)
-
-```bash
-git clone https://github.com/adrienbeyk/openai-account-switch.git
-cd openai-account-switch
+```sh
+make test
 make install
+make install-cli PREFIX=/opt/homebrew
 ```
 
-That builds the menu bar app locally and drops it in /Applications. Optional CLI on your PATH:
+Open **OpenAI & Anthropic Account Switcher**. The physical app remains `/Applications/OpenAI Account Switch.app`, with the same bundle identifier. This keeps existing shortcuts and CLI links working and avoids a second installed copy. Installation retains a verified ZIP of the previous app, then consumes the build bundle.
 
-```bash
-make install-cli
-```
+## OpenAI · Codex
 
-Requires macOS 12+ and Xcode command line tools. No Homebrew, no runtime, no telemetry.
+Click the menu bar icon, then click an account. The same saved profiles and engine are used. Switch accounts, save the current login, add an account through browser sign-in, or restore local project links from another saved profile. There is no dashboard or confirmation step for routine switches.
 
-## Use
-
-```bash
-# 1. Save the account you're currently signed into
+```sh
+codex-account-switch list
 codex-account-switch save personal
-
-# 2. Add your second account (your browser opens to sign in)
 codex-account-switch add work
+codex-account-switch switch work
+codex-account-switch repair-projects personal --plan
 ```
 
-From then on: click the menu bar icon, pick the account. Done.
+Local project links are preserved. History databases are not rewritten. The old CLI remains usable. See [the existing engine documentation](docs/HOW_IT_WORKS.md).
 
-The CLI mirrors everything:
+## Anthropic · Claude Desktop
 
+Click a saved Claude account in the menu. The app checks compatibility, requests a normal quit, saves recovery files automatically, shares the complete local Code chat list and current progress, switches, then reopens Claude. It never force-quits workers. If Claude cannot close safely, nothing is changed.
+
+Claude logins are detected and saved automatically while Claude runs. Sign into each account normally once; it then appears in the menu. Labels use a matching local account email when available. No profile name, Save action, app restart or setup checklist is needed. Token refreshes update the selected snapshot while retaining earlier revisions. A SQLite snapshot includes committed WAL data without writing to the live cookie database. Tracking runs at startup and every ten seconds.
+
+Recovery snapshots cover every file a switch can change. A separate full-history backup is optional and available through the CLI; it is not a prerequisite for switching. **More → Undo Claude Switch** restores the previous login. Original transcripts, VM state, project files, managed runtimes and Keychain stay in place. Local Code sidebar records, archives, queued input, task definitions and backlog follow the account automatically. No manual save or import is needed.
+
+Choose **Add Claude Account…** to sign in to another account. The current login is retained automatically; only the backed-up authentication files are cleared, and Claude opens its normal sign-in. Use the browser already signed into that account, then select **Open Claude** to complete the handoff. No profile naming or manual save is needed.
+
+Version 2.0.6 checks the installed app's authentication, encryption and local history capabilities instead of requiring each release number to be added manually. Compatible updates automatically reuse saved accounts. Unknown cache keys, missing capabilities, invalid cookies and genuinely pending updates still block changes. Claude 5.11492.5 uses the expected format; prior 5.1231 captures remain usable.
+
+The **same original local Code chats** follow your account, including their existing messages and latest progress. No new continuation chat or context export is needed. Cloud Chat/Cowork sessions, published artifacts and subscriptions keep their original account ownership. Claude may regenerate account-signed thinking when resuming under another organization; the original transcript stays intact. Terminal Claude Code credentials are unchanged. Native encrypted credentials remain bound to the same Mac/user.
+
+## Unified CLI
+
+```sh
+account-switcher openai status
+account-switcher openai switch work
+account-switcher anthropic status
+account-switcher anthropic backup /Volumes/Backup
+account-switcher anthropic verify-backup
+account-switcher anthropic save personal
+account-switcher anthropic switch work
+account-switcher anthropic undo
 ```
-codex-account-switch save <name>     save the currently signed-in account as a profile
-codex-account-switch add <name>      sign a new account in (browser) and save it
-codex-account-switch switch <name>   stop app, swap credentials, relaunch
-codex-account-switch list            show profiles (* = active)
-codex-account-switch current         active profile + live identity
-codex-account-switch doctor          sanity checks
-```
 
-## How it works
+JSON output contains status and messages, never token values. The unified Claude CLI changes a closed login; the menu also handles quitting and reopening Claude. Claude profiles and recovery journals live in `~/.ai-account-switcher/anthropic`. Existing Codex profiles remain in `~/.codex-accounts`.
 
-The Codex desktop app keeps credentials in one file (`~/.codex/auth.json`) and your conversations right next to it. With the app fully stopped, swapping that one file switches the signed-in account; the conversation store is never touched, so every account sees the same history.
+## Structure and validation
 
-The non-obvious parts this tool handles for you: the app's `codex app-server` process survives quitting and holds the old account's tokens in memory, and the ChatGPT VS Code extension shares the same credentials file and would write stale tokens back. Both are stopped during a switch. Full details in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
+- `app/`: native menu, provider-neutral transport and automatic lifecycle handling. The previous details view is retained off the normal launch path.
+- `account_switcher/providers/openai.py`: adapter around the unchanged Codex engine.
+- `account_switcher/providers/anthropic.py`: Claude-only authentication and transaction rules.
+- `account_switcher/backup.py`: cold backup and verification, used by Claude only.
+- `bin/codex-account-switch`, `bin/codex-project-state.py`: preserved Codex engine.
+- `tests/`: original Codex regressions plus isolated Claude round trips, recovery, data preservation, schema gates and capacity checks.
 
-## Good to know
+See [architecture and safety boundaries](docs/PROVIDERS.md). No third-party switcher code is installed. No telemetry, private service calls, runtime removal, or Keychain export.
 
-- **Rate limits stay per account.** You get the other account's quota, nothing is merged.
-- **Switching restarts the app**, so finish or pause a running agent task first.
-- **Keychain credential mode is out of scope.** If you set `cli_auth_credentials_store = "keyring"` in your Codex config, credentials are not in `auth.json` and this tool will not switch them. The file-based default is what virtually everyone runs.
-- **Back up `~/.codex` before first use.** The tool only ever copies and atomically replaces the credentials file, but your conversation store is valuable and this is an unsupported workaround by nature.
-- Tested against the Codex desktop app 26.721.x on macOS 26 (the app installs as ChatGPT.app, bundle id `com.openai.codex`; installs named Codex.app are handled too).
+MIT © Adrien Beyk. Independent utility; not affiliated with OpenAI or Anthropic.
 
-## Prior art
+Graceful shutdown conflicts detected before any credential write are retried automatically up to twice. Other failures are not silently retried. A provider-expired login still requires its normal browser sign-in; refreshed credentials are captured automatically.
 
-[codex-multi-account](https://github.com/ccheney/codex-multi-account) runs parallel desktop instances. [multi-cli](https://github.com/Spielewoy/multi-cli) does CLI profiles. [codex-switcher](https://github.com/Lampese/codex-switcher) and [codex-auth](https://github.com/loongphy/codex-auth) swap CLI credentials. This project is the desktop-app-first take: one app, shared history, native menu bar UI, and the process choreography that makes a swap actually stick.
-
-## License
-
-MIT © [Adrien Beyk](https://github.com/adrienbeyk)
-
-Not affiliated with, endorsed by, or sponsored by OpenAI. "OpenAI", "ChatGPT" and "Codex" are trademarks of OpenAI; this is an independent utility that automates what a user could do by hand.
+Version 2.0.8 fixes false running-task errors after a normal Claude quit. Only the exact crash reporter, browser bridge and Code launcher wrapper are ignored. Main app, renderer, actual managed Code workers and unknown helpers still block writes.

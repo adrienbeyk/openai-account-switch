@@ -2,20 +2,20 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleName</key>
-	<string>OpenAI Account Switch</string>
 	<key>CFBundleDisplayName</key>
+	<string>OpenAI &amp; Anthropic Account Switcher</string>
+	<key>CFBundleExecutable</key>
 	<string>OpenAI Account Switch</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.adrienbeyk.openai-account-switch</string>
-	<key>CFBundleExecutable</key>
-	<string>OpenAI Account Switch</string>
-	<key>CFBundleVersion</key>
-	<string>1.0.0</string>
-	<key>CFBundleShortVersionString</key>
-	<string>1.0.0</string>
+	<key>CFBundleName</key>
+	<string>Account Switcher</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>2.0.8</string>
+	<key>CFBundleVersion</key>
+	<string>2.0.8</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>12.0</string>
 	<key>LSUIElement</key>
