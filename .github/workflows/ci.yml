@@ -10,7 +10,9 @@ permissions:
 
 jobs:
   test:
-    runs-on: macos-15
+    # Intel Macs: GitHub's Apple-silicon runners are often full, and this also
+    # checks the Intel half of the universal app on every push.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - name: Tests (Python, engine syntax, Swift lifecycle checks)
