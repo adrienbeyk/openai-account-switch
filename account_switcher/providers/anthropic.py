@@ -32,6 +32,12 @@ KEEP_SNAPSHOTS = 3
 KEEP_HISTORY = 5
 BUSY = object()
 LAYOUT_KEYS = ('code-projects-order.',)
+# Settings that loosen or record permission checks. A side copy keeps its own.
+GUARDED = ('permission', 'perm-mode', 'bypass', 'auto-mode', 'trusted', 'danger', 'allowlist')
+
+
+def guarded(key):
+    return any(word in key.lower() for word in GUARDED)
 def check_runtime(app):
     """Check installed capabilities, not release numbers; never execute app code.
 
@@ -909,6 +915,54 @@ class Anthropic:
             return share_chats(main, mine, replace_older=True)
         return share_chats(main, mine) + share_chats(mine, main)
 
+    def _share_settings(self, folder, identity):
+        """Give a closed side copy Claude's own app and Code preferences.
+
+        Per-account values (project order, sections and the like) follow the
+        account Claude is using. Permission and trust settings are never copied:
+        the copy keeps whatever it has, so it never runs with fewer checks than
+        its own settings say. Callers hold the store lock. Returns True if written.
+        """
+        source = self._layout_file()
+        if not source.exists():
+            return False
+        self.safe_path(source)
+        try:
+            main = json.loads(source.read_bytes())
+        except ValueError:
+            return False
+        prefs = main.get('preferences') if isinstance(main, dict) else None
+        if not isinstance(prefs, dict):
+            return False
+        target = folder / 'claude_desktop_config.json'
+        self.safe_path(target)
+        try:
+            mine = read_json(target) if target.exists() else {}
+        except SafetyError:
+            mine = {}
+        mine = mine if isinstance(mine, dict) else {}
+        own = mine.get('preferences') if isinstance(mine.get('preferences'), dict) else {}
+        copy = lambda value: json.loads(json.dumps(value))
+        out = {k: copy(v) for k, v in prefs.items() if k != 'epitaxyPrefs' and not guarded(k)}
+        out.update({k: v for k, v in own.items() if k != 'epitaxyPrefs' and guarded(k)})
+        theirs = prefs.get('epitaxyPrefs') if isinstance(prefs.get('epitaxyPrefs'), dict) else {}
+        kept = own.get('epitaxyPrefs') if isinstance(own.get('epitaxyPrefs'), dict) else {}
+        code = {k: copy(v) for k, v in theirs.items() if not guarded(k)}
+        current = read_json(self.env.config).get('lastKnownAccountUuid')
+        if current and current != identity:
+            for k, v in theirs.items():
+                if k.endswith('.' + current) and not guarded(k):
+                    code[k[:-len(current)] + identity] = copy(v)
+            sections = code.get('dframe-code-sections')
+            if isinstance(sections, dict) and current in sections:
+                sections[identity] = copy(sections[current])
+        code.update({k: v for k, v in kept.items() if guarded(k)})
+        out['epitaxyPrefs'] = code
+        merged = {**{k: v for k, v in mine.items() if k != 'preferences'},
+                  **{k: copy(v) for k, v in main.items() if k != 'preferences'}, 'preferences': out}
+        atomic(target, json.dumps(merged, indent=2, ensure_ascii=False).encode())
+        return True
+
     def _chat_title(self, chat):
         """The title of the chat a Claude Code process continues, if known."""
         main = self._main_namespace()
@@ -985,6 +1039,10 @@ class Anthropic:
                 with closing(sqlite3.connect(str(folder / 'Cookies'))) as target:
                     source.backup(target)
             (folder / 'Cookies').chmod(0o600)
+            try:
+                self._share_settings(folder, identity)
+            except (SafetyError, OSError, ValueError):
+                pass  # The copy still opens with its own settings.
             try:
                 chats = self._share_chats(folder, identity, opening=True)
             except (SafetyError, OSError):

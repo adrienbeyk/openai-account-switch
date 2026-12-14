@@ -94,7 +94,7 @@ A second copy of Claude or Codex started with its own `--user-data-dir` is never
 **Your chats come along.**
 
 - **Codex**: both windows use Codex's own thread database (through `CODEX_SQLITE_HOME`), so they list and continue the same chats. The side window also gets your settings and instructions, copied each time it opens, and your skills, linked. The first time, Codex asks a few setup questions.
-- **Claude**: the side window opens with all of your Code chats. Each continues from its latest turn, because both windows read the same transcripts. While both run, a chat started in one is added to the other within a minute; a window shows chats added this way the next time it opens.
+- **Claude**: the side window opens with all of your Code chats. Each continues from its latest turn, because both windows read the same transcripts. While both run, a chat started in one is added to the other within a minute; a window shows chats added this way the next time it opens. Your Claude preferences (effort, project order, sections and the like) come along each time it opens, except permission settings: bypass permissions, auto mode, permission modes and trusted folders. Turn those on in the side window if you want them; it keeps them.
 - Keep each chat open in one window at a time: two windows writing the same chat would mix up its history. The panel warns when a Claude chat is open in both.
 
 **One login, one holder.** A window renews its account's login as it works, and renewing retires the previous login. So one account can't run in two windows at once, and an account open side by side can't be switched to in the main window or removed until its side window closes. The renewed login is saved back automatically.

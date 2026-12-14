@@ -261,6 +261,31 @@ class ClaudeSideTests(unittest.TestCase):
         self.handler.open_side(A)                                          # Reopening brings the newer record.
         self.assertEqual(read_json(mine / (sid1 + '.json'))['title'], 'renamed in Claude')
 
+    def test_settings_come_along_but_permission_settings_stay_the_copys_own(self):
+        self.setup_profiles(); self.make()
+        write_json(self.env.data / 'claude_desktop_config.json', {'coworkUserFilesPath': '/files', 'preferences': {
+            'bypassPermissionsModeEnabled': True, 'localAgentModeTrustedFolders': ['/x'], 'sidebarMode': 'epitaxy',
+            'epitaxyPrefs': {'ccd-effort-level': 'high', 'cc-landing-draft-permission-mode': 'auto',
+                             'epitaxy-auto-mode-consented.' + B: True, 'code-projects-order.' + B: ['p1', 'p2'],
+                             'dframe-code-sections': {B: {'s': ['p1']}}}}})
+        folder = self.env.side_root / A[:8]
+        folder.mkdir(parents=True)
+        write_json(folder / 'claude_desktop_config.json', {'preferences': {
+            'bypassPermissionsModeEnabled': False, 'epitaxyPrefs': {'epitaxy-perm-mode-acks-v2.' + A: ['mine']}}})
+        self.handler.open_side(A)
+        data = read_json(folder / 'claude_desktop_config.json')
+        prefs, code = data['preferences'], data['preferences']['epitaxyPrefs']
+        self.assertEqual(data['coworkUserFilesPath'], '/files')
+        self.assertEqual(prefs['sidebarMode'], 'epitaxy')
+        self.assertFalse(prefs['bypassPermissionsModeEnabled'])            # The copy's own choice stays.
+        self.assertNotIn('localAgentModeTrustedFolders', prefs)
+        self.assertEqual(code['ccd-effort-level'], 'high')
+        self.assertEqual(code['code-projects-order.' + A], ['p1', 'p2'])   # Layout follows Claude's account.
+        self.assertEqual(code['dframe-code-sections'][A], {'s': ['p1']})
+        self.assertNotIn('cc-landing-draft-permission-mode', code)
+        self.assertNotIn('epitaxy-auto-mode-consented.' + B, code)
+        self.assertEqual(code['epitaxy-perm-mode-acks-v2.' + A], ['mine'])
+
     def test_undo_refuses_a_login_a_side_copy_renewed_after_the_switch(self):
         self.setup_profiles(); self.make()
         self.handler.switch('personal')                                     # Claude: B -> A.
