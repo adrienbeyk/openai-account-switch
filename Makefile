@@ -14,6 +14,7 @@ build:
 	swiftc -O -target x86_64-apple-macos13 -o .build.noindex/app-x86_64 $(SOURCES)
 	lipo -create -output "$(BUNDLE)/Contents/MacOS/$(APP_NAME)" .build.noindex/app-arm64 .build.noindex/app-x86_64
 	cp app/Info.plist "$(BUNDLE)/Contents/Info.plist"
+	cp app/AppIcon.icns "$(BUNDLE)/Contents/Resources/AppIcon.icns"
 	cp bin/codex-account-switch "$(BUNDLE)/Contents/Resources/codex-account-switch"
 	cp bin/codex-project-state.py "$(BUNDLE)/Contents/Resources/codex-project-state.py"
 	cp bin/account-switcher "$(BUNDLE)/Contents/Resources/account-switcher"

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262b3b"/><stop offset="1" stop-color="#0c0e14"/></linearGradient>
+    <linearGradient id="teal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3ee0b4"/><stop offset="1" stop-color="#0c8a6b"/></linearGradient>
+    <linearGradient id="coral" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6a483"/><stop offset="1" stop-color="#c65a37"/></linearGradient>
+    <clipPath id="a"><rect x="222" y="222" width="440" height="440" rx="92"/></clipPath>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <rect x="100.5" y="100.5" width="823" height="823" rx="185" fill="none" stroke="#fff" stroke-opacity="0.10" stroke-width="3"/>
+  <rect x="222" y="222" width="440" height="440" rx="92" fill="url(#teal)"/>
+  <rect x="362" y="362" width="440" height="440" rx="92" fill="url(#coral)"/>
+  <rect x="362" y="362" width="440" height="440" rx="92" fill="#fff" clip-path="url(#a)"/>
+  <g fill="#161a24"><circle cx="448" cy="512" r="26"/><circle cx="512" cy="512" r="26"/><circle cx="576" cy="512" r="26"/></g>
+</svg>

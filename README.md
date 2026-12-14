@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="docs/hero.png" width="100%" alt="Subscription Manager: use several OpenAI and Anthropic subscriptions on one Mac. A menu bar panel lists every account with what is left of its limits.">
+  <img src="docs/logo.png" width="128" alt="Subscription Manager logo: two overlapping squares, one green and one coral, sharing one conversation">
 </p>
 
 <h1 align="center">OpenAI & Anthropic Subscription Manager</h1>
 
 <p align="center">
-  <b>Switch and use multiple OpenAI and Anthropic subscriptions on the same Mac.</b><br>
-  A small menu bar app for the Codex app and Claude Desktop. Switch accounts in one click, see what's left of every limit, and run two accounts side by side with the same chats.
+  <b>Use multiple OpenAI and Anthropic subscriptions at the same time, on the same Mac,<br>with the same history, context and settings.</b><br>
+  No more switching accounts and losing context.
 </p>
 
 <p align="center">
@@ -25,13 +25,31 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
 </p>
 
+<p align="center">
+  <img src="docs/hero.png" width="100%" alt="Many subscriptions, same context: four OpenAI and Anthropic accounts running at the same time on one Mac, all sharing one history, context and settings.">
+</p>
+
+## Why
+
+You pay for more than one AI plan: a work account and a personal one, or OpenAI and Anthropic both. Until now, using another account meant signing out, signing in again, and leaving your chats and context behind.
+
+Subscription Manager keeps every account one click away and lets them run **at the same time**, each in its own window, **on the same Mac**, with **the same history, context and settings**. Pick up any chat where you left off, on any account.
+
 ## How it works
 
 1. **Install** the app and click its icon in the menu bar.
 2. **Sign in** to each of your accounts once, the usual way. Each one is saved for you.
-3. **Click an account**, then choose **Switch** to use it, or **Open Side by Side** to use it in a second window at the same time.
+3. **Click an account**, then choose **Open Side by Side** to use it at the same time in another window, or **Switch** to move the main window to it.
 
-That's it. Your chats, projects and settings stay where they are.
+That's it. Your chats, context and settings come along either way.
+
+## Every subscription at once, same context
+
+<p align="center">
+  <img src="docs/side-by-side.png" width="100%" alt="Two Codex windows on two accounts and two Claude windows on two accounts, open at the same time. Each pair lists the same chats.">
+</p>
+
+**Open Side by Side** starts another Codex or Claude window on another of your accounts. It's already signed in, with your history, context and settings, so you carry on any chat from its latest message instead of starting fresh. Open as many as you have accounts.
 
 ## Everything in one place
 
@@ -46,14 +64,6 @@ That's it. Your chats, projects and settings stay where they are.
 - **What's left, at a glance.** Each bar shows how much of a limit is *left*, and when it resets.
 - **One click to switch.** The app closes, signs in to the other account and opens again. Nothing to retype.
 - **Undo and Trash.** A Claude switch can be undone. Removing an account moves its saved login to the Trash.
-
-## Two subscriptions at once, same chats
-
-<p align="center">
-  <img src="docs/side-by-side.png" width="100%" alt="Two Codex windows on two accounts and two Claude windows on two accounts. Each pair lists the same chats.">
-</p>
-
-**Open Side by Side** starts a second Codex or Claude window on another of your accounts. It's already signed in, and your chats are there, so you can carry on any of them from its latest message instead of starting fresh.
 
 ## Install
 

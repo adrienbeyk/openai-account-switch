@@ -3,6 +3,7 @@
 ## 2.1.0
 
 - Renamed **Subscription Manager** (the repository is now `openai-anthropic-subscription-manager`). Installing it replaces the older "OpenAI Account Switch" app; saved logins and settings are kept.
+- A logo and app icon: two overlapping squares, two subscriptions, sharing one conversation.
 - One universal app for Apple silicon and Intel Macs, built for macOS 13 or later. Earlier builds needed the macOS version they were built on.
 - A disk image that always has the same name, so the README's Download button gets the latest release.
 - New panel in place of the menu: an OpenAI section and an Anthropic section, one row per account with its email, plan, a bar of what is left of each limit, the reset time and the reading's age. Click a row to select it; Switch, Refresh and Remove appear there. **+** and **↻** in each section header.
