@@ -12,9 +12,9 @@ import time
 import zipfile
 
 IDENTITY = "com.adrienbeyk.openai-account-switch"
-DESTINATION = Path("/Applications/Subscription Manager.app")
-# Versions before 2.1 were called this. It is the same app, so only one copy may stay.
-LEGACY = Path("/Applications/OpenAI Account Switch.app")
+DESTINATION = Path("/Applications/AI Subscription Manager.app")
+# Earlier versions were called these. It is the same app, so only one copy may stay.
+LEGACY = (Path("/Applications/Subscription Manager.app"), Path("/Applications/OpenAI Account Switch.app"))
 
 
 def ours(app):
@@ -70,7 +70,7 @@ def main():
     root = Path(os.environ.get("CODEX_ACCOUNTS_DIR", "~/.codex-accounts")).expanduser() / "backups"
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     backup = Path(tempfile.mkdtemp(prefix="switcher-install-", dir=root))
-    installed = [app for app in (DESTINATION, LEGACY) if app.exists() and ours(app)]
+    installed = [app for app in (DESTINATION,) + LEGACY if app.exists() and ours(app)]
     executables = set()
     for i, app in enumerate(installed):
         archive(app, backup / ("previous-app-%d.zip" % i))
@@ -94,8 +94,9 @@ def main():
     for _, aside in moved:
         shutil.rmtree(aside)  # Each previous payload is byte-verified in its zip.
     print("Installed", DESTINATION, "version", info["CFBundleShortVersionString"])
-    if LEGACY in installed:
-        print("Replaced the older", LEGACY.name)
+    for app in LEGACY:
+        if app in installed:
+            print("Replaced the older", app.name)
     print("Rollback archive:", backup)
 
 

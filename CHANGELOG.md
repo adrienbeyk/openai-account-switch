@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 2.1.1
 
-- The project is now called **AI Subscription Manager** in the README, its pictures and release titles. The app inside the disk image keeps the name Subscription Manager until the next release.
+- The app is now called **AI Subscription Manager** (the README, pictures, Homebrew cask and release titles too). Saved logins, settings and side-by-side windows are kept: it is the same app with the same identity.
+- `make install` and Homebrew replace the older **Subscription Manager** (or **OpenAI Account Switch**) app. If you installed 2.1.0 from the disk image, drag the old **Subscription Manager** from Applications to the Trash after installing this one.
+- Command-line links made by `make install-cli` point into the app, so run it again after upgrading.
 
 ## 2.1.0
 

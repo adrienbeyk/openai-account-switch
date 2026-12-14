@@ -17,7 +17,7 @@ def _stop(*_):
 
 def main():
     signal.signal(signal.SIGTERM, _stop)
-    parser = argparse.ArgumentParser(description='OpenAI & Anthropic Subscription Manager')
+    parser = argparse.ArgumentParser(description='AI Subscription Manager: OpenAI and Anthropic accounts on one Mac')
     parser.add_argument('provider', choices=['openai', 'anthropic', 'version'])
     parser.add_argument('command', nargs='?', default='status', choices=['status', 'save', 'add', 'switch', 'sync-history', 'repair-projects', 'doctor', 'backup', 'verify-backup', 'undo', 'preflight', 'preflight-undo', 'preflight-login', 'usage', 'remove', 'login', 'side', 'close-side'])
     parser.add_argument('value', nargs='?')

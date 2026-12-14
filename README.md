@@ -72,8 +72,8 @@ You need a Mac with macOS 13 or later, and the [Codex app](https://openai.com/co
 ### Download
 
 1. Download **[SubscriptionManager.dmg](https://github.com/adrienbeyk/openai-anthropic-subscription-manager/releases/latest/download/SubscriptionManager.dmg)**.
-2. Open it and drag **Subscription Manager** to **Applications**.
-3. Open **Subscription Manager** from Applications. Its icon appears in the menu bar.
+2. Open it and drag **AI Subscription Manager** to **Applications**.
+3. Open **AI Subscription Manager** from Applications. Its icon appears in the menu bar.
 
 The first time, macOS may say it can't check the app, because it isn't notarized by Apple. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. You only do this once.
 
@@ -180,7 +180,7 @@ A reading older than 3 hours is drawn in gray. A limit whose reset time has pass
 brew uninstall --cask subscription-manager
 ```
 
-Or drag **Subscription Manager** from Applications to the Trash. Saved logins stay in `~/.codex-accounts` and `~/.ai-account-switcher` until you remove them (`brew uninstall --zap --cask subscription-manager` moves the second one to the Trash). Side-by-side folders in `~/Library/Application Support` hold chats and are left for you.
+Or drag **AI Subscription Manager** from Applications to the Trash. Saved logins stay in `~/.codex-accounts` and `~/.ai-account-switcher` until you remove them (`brew uninstall --zap --cask subscription-manager` moves the second one to the Trash). Side-by-side folders in `~/Library/Application Support` hold chats and are left for you.
 
 </details>
 

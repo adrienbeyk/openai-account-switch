@@ -1,4 +1,4 @@
-APP_NAME    = Subscription Manager
+APP_NAME    = AI Subscription Manager
 BUNDLE      = .build.noindex/$(APP_NAME).app
 PREFIX     ?= /usr/local
 VERSION    := $(shell /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' app/Info.plist)
@@ -30,7 +30,7 @@ dmg: build
 	rm -rf dist/dmg && mkdir -p dist/dmg
 	ditto "$(BUNDLE)" "dist/dmg/$(APP_NAME).app"
 	ln -s /Applications dist/dmg/Applications
-	hdiutil create -quiet -volname "Subscription Manager $(VERSION)" -srcfolder dist/dmg -ov -format UDZO "$(DMG)"
+	hdiutil create -quiet -volname "AI Subscription Manager $(VERSION)" -srcfolder dist/dmg -ov -format UDZO "$(DMG)"
 	rm -rf dist/dmg
 	cd dist && shasum -a 256 "$(notdir $(DMG))" > "$(notdir $(DMG)).sha256"
 	@echo "Built $(DMG)"

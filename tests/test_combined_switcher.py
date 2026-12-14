@@ -560,7 +560,7 @@ class CodexCompatibilityTests(unittest.TestCase):
 
     def test_entrypoint_version(self):
         result = subprocess.run(['/usr/bin/python3', str(ROOT / 'bin/account-switcher'), 'version'], capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0); self.assertEqual(json.loads(result.stdout)['version'], '2.1.0')
+        self.assertEqual(result.returncode, 0); self.assertEqual(json.loads(result.stdout)['version'], '2.1.1')
 
 
 if __name__ == '__main__': unittest.main()

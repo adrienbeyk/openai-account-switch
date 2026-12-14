@@ -11,7 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "person.2.crop.square.stack", accessibilityDescription: "Subscription Manager")
+            button.image = NSImage(systemSymbolName: "person.2.crop.square.stack", accessibilityDescription: "AI Subscription Manager")
             button.image?.isTemplate = true
             button.target = self
             button.action = #selector(toggle(_:))

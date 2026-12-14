@@ -717,7 +717,7 @@ class Anthropic:
         try:
             for leftover in self.env.store.glob('.retired-*'):
                 if leftover.is_dir() and not leftover.is_symlink():
-                    trash(leftover, 'Subscription Manager - older Claude copies', self.env.home)
+                    trash(leftover, 'AI Subscription Manager - older Claude copies', self.env.home)
             # Callers hold the store lock.
             self._prune_snapshots() if snapshots else self._prune_history()
         except Exception:
@@ -746,7 +746,7 @@ class Anthropic:
             limit = KEEP_SNAPSHOTS if kind == 'auto' else KEEP_SNAPSHOTS * 3
             stale += [p for _, p in items[limit:] if p.name not in keep]
         if stale:
-            self._retire(stale, 'Subscription Manager - older Claude login copies')
+            self._retire(stale, 'AI Subscription Manager - older Claude login copies')
 
     def _prune_history(self):
         """Keep the newest few finished switch records and their verified backups."""
@@ -767,7 +767,7 @@ class Anthropic:
                 if saved.parent == self.history.store / 'backups':
                     stale.append(saved)
             if stale:
-                self._retire(stale, 'Subscription Manager - older Claude switch backups')
+                self._retire(stale, 'AI Subscription Manager - older Claude switch backups')
 
     # ---- sidebar layout follows the user --------------------------------------
     def _layout_file(self):
@@ -1216,7 +1216,7 @@ class Anthropic:
                 write_json(folder / 'config.json', side_config)
             if tracked['accounts'].pop(identity, None) is not None:
                 write_json(self.env.store / 'tracked.json', tracked)
-            where = self._retire(stale, 'Subscription Manager - removed Claude login %s' % identity[:8])
+            where = self._retire(stale, 'AI Subscription Manager - removed Claude login %s' % identity[:8])
             usage.Cache(self.env.home / '.ai-account-switcher' / 'usage.json').drop('anthropic', identity)
             return {'message': 'Removed %s. Its saved login is in the Trash; local Code chats stay.' % label,
                     'path': str(where) if where else ''}
