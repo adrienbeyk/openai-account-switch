@@ -80,7 +80,8 @@ import Foundation
             func started(_ folder: String) -> Process {
                 let p = Process()
                 p.executableURL = URL(fileURLWithPath: "/bin/sh")
-                p.arguments = ["-c", "sleep 5", "--user-data-dir=" + folder]
+                // "; :" keeps the shell (and this argument) alive instead of letting it become plain sleep.
+                p.arguments = ["-c", "sleep 5; :", "--user-data-dir=" + folder]
                 try! p.run()
                 return p
             }
