@@ -61,12 +61,40 @@ import Foundation
         try check("Automatic account labels are shown instead of storage IDs") {
             let data = Data(#"{"name":"auto-private-id","identity":"account-id","display_name":"personal@example.com"}"#.utf8)
             let profile = try JSONDecoder().decode(AccountProfile.self, from: data)
-            precondition(profile.displayName == "personal@example.com")
+            precondition(profile.title == "personal@example.com")
         }
         try check("Existing Codex profile names remain unchanged") {
             let data = Data(#"{"name":"work","identity":"account-id"}"#.utf8)
             let profile = try JSONDecoder().decode(AccountProfile.self, from: data)
-            precondition(profile.displayName == "work")
+            precondition(profile.title == "work")
+        }
+        try check("Email wins over labels; limits decode with reset times") {
+            let data = Data(#"{"name":"auto-x","identity":"id","display_name":"Claude ed77","email":"a@example.com","plan":"Max","active":true,"windows":[{"label":"5h","used":71.5,"resets_at":1797289200},{"label":"Week","used":0,"renewed":true}]}"#.utf8)
+            let profile = try JSONDecoder().decode(AccountProfile.self, from: data)
+            precondition(profile.title == "a@example.com" && profile.isActive && profile.plan == "Max")
+            precondition(profile.meters.count == 2 && profile.meters[0].resetsAt == Date(timeIntervalSince1970: 1797289200))
+            precondition(profile.meters[1].renewed == true && profile.meters[1].resetsAt == nil)
+        }
+        check("A second Claude copy is recognised by its own data folder") {
+            precondition(!ClaudeLifecycle.isOtherCopy(getpid()))
+            func started(_ folder: String) -> Process {
+                let p = Process()
+                p.executableURL = URL(fileURLWithPath: "/bin/sh")
+                p.arguments = ["-c", "sleep 5", "--user-data-dir=" + folder]
+                try! p.run()
+                return p
+            }
+            let other = started("/tmp/Claude-Side/abcd1234"), main = started(ClaudeLifecycle.canonical)
+            defer { other.terminate(); main.terminate() }
+            precondition(ClaudeLifecycle.isOtherCopy(other.processIdentifier))
+            precondition(!ClaudeLifecycle.isOtherCopy(main.processIdentifier))
+        }
+        try check("Side-by-side and usage sign-in states decode") {
+            let data = Data(#"{"name":"b","identity":"b","side":true,"limits_connected":false}"#.utf8)
+            let profile = try JSONDecoder().decode(AccountProfile.self, from: data)
+            precondition(profile.isSide && profile.needsUsageSignIn && !profile.isActive)
+            let codex = try JSONDecoder().decode(AccountProfile.self, from: Data(#"{"name":"w","identity":"w"}"#.utf8))
+            precondition(!codex.isSide && !codex.needsUsageSignIn)
         }
         try check("Pre-write shutdown conflict retries without another quit or reopen") {
             var attempts = 0, quits = 0, opens = 0, checks = 0

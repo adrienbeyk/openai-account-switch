@@ -34,11 +34,33 @@ struct AccountOperation {
 }
 
 enum ClaudeLifecycle {
+    static let bundleID = "com.anthropic.claudefordesktop"
+    static let canonical = (NSHomeDirectory() as NSString).appendingPathComponent("Library/Application Support/Claude")
+
+    /// A copy started with its own --user-data-dir owns different data: never quit it.
+    static func isOtherCopy(_ pid: pid_t) -> Bool {
+        let ps = Process(); let out = Pipe()
+        ps.executableURL = URL(fileURLWithPath: "/bin/ps")
+        ps.arguments = ["-ww", "-o", "args=", "-p", String(pid)]
+        ps.standardOutput = out; ps.standardError = FileHandle.nullDevice
+        guard (try? ps.run()) != nil else { return false }
+        let data = out.fileHandleForReading.readDataToEndOfFile(); ps.waitUntilExit()
+        let args = String(decoding: data, as: UTF8.self)
+        guard let range = args.range(of: "--user-data-dir=") else { return false }
+        var folder = String(args[range.upperBound...])
+        if let next = folder.range(of: " --") { folder = String(folder[..<next.lowerBound]) }
+        folder = folder.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+        return (folder as NSString).standardizingPath != (canonical as NSString).standardizingPath
+    }
+
+    static func mainCopies() -> [NSRunningApplication] {
+        var all: [NSRunningApplication] = []
+        DispatchQueue.main.sync { all = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID) }
+        return all.filter { !$0.isTerminated && !isOtherCopy($0.processIdentifier) }
+    }
+
     static func close() throws -> Bool {
-        var applications: [NSRunningApplication] = []
-        DispatchQueue.main.sync {
-            applications = NSRunningApplication.runningApplications(withBundleIdentifier: "com.anthropic.claudefordesktop")
-        }
+        let applications = mainCopies()
         guard !applications.isEmpty else { return false }
         var accepted = true
         DispatchQueue.main.sync {
@@ -54,9 +76,17 @@ enum ClaudeLifecycle {
         // No force quit: the provider also checks surviving workers before any write.
         throw ServiceFailure(message: "Claude is still finishing a task. Try again when it finishes.")
     }
+
     static func open() {
-        DispatchQueue.main.async {
-            NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/Applications/Claude.app"), configuration: NSWorkspace.OpenConfiguration())
+        DispatchQueue.global(qos: .userInitiated).async {
+            let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+                .filter { !$0.isTerminated && isOtherCopy($0.processIdentifier) }
+            let configuration = NSWorkspace.OpenConfiguration()
+            // With a second copy running, a plain open would only bring that copy forward.
+            configuration.createsNewApplicationInstance = !others.isEmpty
+            DispatchQueue.main.async {
+                NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/Applications/Claude.app"), configuration: configuration)
+            }
         }
     }
 }

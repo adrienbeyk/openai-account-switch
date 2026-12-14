@@ -6,7 +6,10 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import tempfile
+import time
 
 
 class SafetyError(Exception):
@@ -73,15 +76,55 @@ def read_json(path):
 
 
 @contextlib.contextmanager
-def locked(root):
+def locked(root, wait=0, what='Claude account'):
     root = private_dir(root)
     path = root / '.lock'
     if path.is_symlink():
         raise SafetyError("Unsafe lock path.")
     with path.open('a') as lock:
         os.chmod(path, 0o600)
-        try:
-            fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise SafetyError("Another Claude account operation is running.")
+        deadline = time.monotonic() + wait
+        while True:
+            try:
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise SafetyError("Another %s operation is running. Try again in a moment." % what)
+                time.sleep(0.25)
         yield
+
+
+def trash(path, label, home=None):
+    """Move a file or folder to the user's Trash, never delete. Returns the new path."""
+    path = Path(path)
+    if path.is_symlink() or not path.exists():
+        raise SafetyError("Nothing to move to the Trash.")
+    bin_ = Path(home or Path.home()) / '.Trash'
+    bin_.mkdir(exist_ok=True)
+    stamp = time.strftime('%Y-%m-%d %H.%M.%S')
+    target = bin_ / ('%s (%s)' % (re.sub(r'[/:]', '-', label), stamp))
+    i = 2
+    while target.exists():
+        target = bin_ / ('%s (%s) %d' % (re.sub(r'[/:]', '-', label), stamp, i))
+        i += 1
+    try:
+        os.rename(path, target) if os.stat(path).st_dev == os.stat(bin_).st_dev else shutil.move(str(path), str(target))
+        return target
+    except PermissionError:
+        return _finder_trash(path, target.name)
+
+
+def _finder_trash(path, name):
+    """macOS may refuse direct writes into ~/.Trash; the system Trash API is always allowed."""
+    named = path.with_name(name)
+    os.rename(path, named)
+    script = ('function run(argv) { ObjC.import("Foundation"); var out = Ref(); '
+              'var ok = $.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError('
+              '$.NSURL.fileURLWithPath(argv[0]), out, null); return ok ? ObjC.unwrap(out[0].path) : ""; }')
+    done = subprocess.run(['/usr/bin/osascript', '-l', 'JavaScript', '-e', script, str(named)],
+                          capture_output=True, text=True, timeout=60)
+    if not done.stdout.strip():
+        os.rename(named, path)
+        raise SafetyError("Could not move an old copy to the Trash.")
+    return Path(done.stdout.strip())

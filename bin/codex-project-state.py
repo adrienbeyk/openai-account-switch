@@ -45,12 +45,61 @@ def identity(raw):
     return hashlib.sha256(json.dumps([user, account], separators=(",", ":")).encode()).hexdigest()
 
 
-def stopped():
+MAIN_APP = re.compile(r"/Contents/MacOS/(ChatGPT|Codex)( |$)")
+AGENT = re.compile(r"(/Contents/Resources/codex|CodexCLI\.app/Contents/MacOS/codex|/extensions/openai\.chatgpt-[^ ]*/codex)( |$)")
+
+
+def processes():
+    """{pid: (ppid, args, environment-and-args)} for the current user's processes."""
+    rows = {}
+    for line in subprocess.check_output(["/bin/ps", "-axww", "-o", "pid=,ppid=,args="], text=True).splitlines():
+        f = line.split(None, 2)
+        if len(f) == 3 and f[0].isdigit() and f[1].isdigit():
+            rows[int(f[0])] = (int(f[1]), f[2], "")
+    for line in subprocess.check_output(["/bin/ps", "-E", "-xww", "-o", "pid=,command="], text=True).splitlines():
+        pid, _, command = line.strip().partition(" ")
+        if pid.isdigit() and int(pid) in rows:
+            rows[int(pid)] = rows[int(pid)][:2] + (command,)
+    return rows
+
+
+def writers(rows, home):
+    """Pids of the main Codex app and of agents using this CODEX_HOME.
+
+    A second copy (started with --user-data-dir and its own CODEX_HOME) and the
+    agents it starts, including the switcher's own limit checks, use other data
+    and are not writers here.
+    """
+    other = {pid for pid, (_, args, _) in rows.items()
+             if MAIN_APP.search(args) and "--user-data-dir" in args and "--type=" not in args}
+    found = []
+    for pid, (ppid, args, environment) in rows.items():
+        if "--type=" in args:
+            continue
+        if MAIN_APP.search(args) and not AGENT.search(args):
+            if "--user-data-dir" not in args:
+                found.append(pid)
+            continue
+        if not AGENT.search(args):
+            continue
+        marker = " CODEX_HOME="
+        if marker in environment:
+            value = environment.split(marker, 1)[1]
+            if not (value == str(home) or value.startswith(str(home) + " ")):
+                continue
+        p, seen = ppid, set()
+        while p > 1 and p in rows and p not in seen and p not in other:
+            seen.add(p)
+            p = rows[p][0]
+        if p in other:
+            continue
+        found.append(pid)
+    return found
+
+
+def stopped(home=Path("~/.codex")):
     # No signals, AppleScript, or app control. Refuse state writes while a writer lives.
-    commands = subprocess.check_output(["/bin/ps", "-axo", "comm="], text=True)
-    patterns = (r"/Contents/MacOS/(ChatGPT|Codex)$", r"/Contents/Resources/codex$",
-                r"/extensions/openai\.chatgpt-.*/codex$")
-    require(not any(re.search(p, line.strip()) for line in commands.splitlines() for p in patterns),
+    require(not writers(processes(), Path(home).expanduser()),
             "Codex or its app-server is running. Quit Codex before repairing local project state.")
 
 
@@ -248,7 +297,7 @@ def run(args):
     with (store / ".switch.lock").open("a") as lock:
         os.chmod(lock.name, 0o600)
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        stopped()
+        stopped(args.home)
         require(state_file.read_bytes() == state_raw if state_file.exists() else state_raw == b"{}",
                 "project state changed; retry")
         require((home / "auth.json").read_bytes() == live_raw and saved_file.read_bytes() == saved_raw,

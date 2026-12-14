@@ -2,7 +2,7 @@
 
 ## Where the Codex desktop app keeps things
 
-The macOS Codex desktop app (installs as `ChatGPT.app`, bundle id `com.openai.codex`) is a Chromium-based shell around an embedded copy of the Codex CLI (`Contents/Resources/codex`). It uses two state layers:
+The macOS Codex desktop app (installs as `ChatGPT.app`, bundle id `com.openai.codex`) is a Chromium-based shell around an embedded copy of the Codex CLI (`Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex` in current builds, `Contents/Resources/codex` in older ones). It uses two state layers:
 
 | Layer | Location | Contains |
 |---|---|---|
@@ -18,6 +18,7 @@ The signed-in account, plan and quota follow `auth.json`. Recent app builds also
 1. **Stop everything that holds the credentials.**
    - Graceful AppleScript quit of the app, escalating to SIGTERM/SIGKILL of the main binary if needed.
    - Kill the embedded `codex app-server` process. This is the non-obvious one: it survives an app quit, keeps serving with the old tokens in memory, and a relaunched app can reconnect to it.
+   - A second Codex copy started with its own `--user-data-dir` (and its own `CODEX_HOME`) is left running, together with the agents it owns; only the main copy is quit.
    - Kill the VS Code ChatGPT extension's own `codex` process, which uses the same `~/.codex` and would otherwise refresh-write the old account's tokens back over the swapped file. It respawns on next use.
 2. **Preserve the outgoing account.** The live `auth.json` is copied back into its profile folder so the freshest refresh token is kept. If the live credentials do not correspond to any saved profile, they are preserved as a recovery profile rather than overwritten.
 3. **Prepare the target local project view and credentials.** The Python helper merges local project definitions, ordering, existing server ID mappings, local chat assignments, and local membership host IDs into the target inactive account slot. It preserves active and inactive renderer atoms, cloud associations, remote data, and target-only entries. Conflicting values stop the switch. Names and roots are checked against the existing project database in read-only mode.
@@ -33,6 +34,10 @@ The signed-in account, plan and quota follow `auth.json`. Recent app builds also
 ## Adding an account without disturbing the live one
 
 `add <name>` runs the embedded CLI's `login` flow under a throwaway `CODEX_HOME` staging directory. The OAuth dance happens in your browser; the resulting `auth.json` lands in staging and is moved into the profile store. The live app keeps running with its current account the whole time; nothing under `~/.codex` is touched until you actually switch.
+
+## Side by side
+
+`account-switcher openai side <name>` opens one more Codex window for a saved account, with its own `CODEX_HOME` and data folder under `~/Library/Application Support/Codex-Side/<name>`. The engine leaves that window and its agents alone during a switch: an agent whose environment names another `CODEX_HOME`, or whose parent chain reaches a second copy, is not stopped. See [PROVIDERS.md](PROVIDERS.md#side-by-side-21).
 
 ## Known limitations
 

@@ -1,0 +1,19 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests (Python, engine syntax, Swift lifecycle checks)
+        run: make test
+      - name: Build the app and disk image
+        run: make dmg

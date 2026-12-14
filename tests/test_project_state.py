@@ -131,10 +131,29 @@ class ProjectStateTests(unittest.TestCase):
 
     def test_apply_refuses_running_app(self):
         before = self.state_file.read_bytes()
-        with patch.object(m.subprocess, "check_output", return_value="/Applications/ChatGPT.app/Contents/MacOS/ChatGPT\n"):
+        table = ["10 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT\n", ""]
+        with patch.object(m.subprocess, "check_output", side_effect=table):
             with self.assertRaisesRegex(ValueError, "running"):
                 m.run(self.args(apply=True))
         self.assertEqual(self.state_file.read_bytes(), before)
+
+    def test_writers_ignore_second_copies_and_other_homes(self):
+        home = Path("/u/.codex")
+        app = "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT"
+        agent = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex app-server"
+        rows = {
+            10: (1, app, ""),                                            # main window
+            11: (10, app + " --type=utility", ""),                       # its helper
+            12: (11, agent, agent + " HOME=/u"),                         # its agent: a writer
+            20: (1, app + " --user-data-dir=/u/Side/a/app", ""),         # second copy
+            21: (20, app + " --type=utility --user-data-dir=/u/Side/a/app", ""),
+            22: (21, agent, agent + " HOME=/u"),                         # second copy's agent, via a helper
+            30: (1, agent, agent + " CODEX_HOME=/u/Side/b/codex HOME=/u"),   # orphaned side agent
+            31: (1, agent, agent + " CODEX_HOME=/u/.codex HOME=/u"),          # agent on this home
+            40: (1, "/bin/zsh /x/Resources/codex-account-switch switch a", ""),
+        }
+        self.assertEqual(sorted(m.writers(rows, home)), [10, 12, 31])
+        self.assertEqual(m.writers({k: v for k, v in rows.items() if k >= 20}, home), [31])
 
     def test_apply_backup_and_metadata_only(self):
         before = self.state_file.read_bytes()

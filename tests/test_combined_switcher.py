@@ -549,7 +549,7 @@ class ClaudeTests(unittest.TestCase):
 
 class CodexCompatibilityTests(unittest.TestCase):
     def test_proven_engine_is_byte_identical(self):
-        expected = {'bin/codex-account-switch': '92d754ce60a1006bbfde3c26b71ae9c098bc4fd37cb8e8758c77d777eb850187', 'bin/codex-project-state.py': '937d01b1b03e775dbb18748e7cfc0dbc206c8b66a37feb761fc3577607894051'}
+        expected = {'bin/codex-account-switch': 'db3869f3ed38f408db3a34cd08b66c5157769780bee52f6de5becb1ffcab1e16', 'bin/codex-project-state.py': '852d0aea258e51d05e21ab52cfe8a58cb21056314f50b4b61366d560a2921d7c'}
         for path, value in expected.items(): self.assertEqual(digest(ROOT / path), value)
 
     def test_openai_adapter_delegates_exact_switch_command(self):
@@ -560,7 +560,7 @@ class CodexCompatibilityTests(unittest.TestCase):
 
     def test_entrypoint_version(self):
         result = subprocess.run(['/usr/bin/python3', str(ROOT / 'bin/account-switcher'), 'version'], capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0); self.assertEqual(json.loads(result.stdout)['version'], '2.0.8')
+        self.assertEqual(result.returncode, 0); self.assertEqual(json.loads(result.stdout)['version'], '2.1.0')
 
 
 if __name__ == '__main__': unittest.main()

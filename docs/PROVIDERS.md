@@ -1,7 +1,7 @@
 # Provider boundaries
 
 ```text
-Native AppKit menu (details view retained, not opened normally)
+Native status item with a SwiftUI panel (two sections, limits with reset times)
                   |
           account-switcher JSON CLI
              /              \
@@ -13,7 +13,7 @@ Native AppKit menu (details view retained, not opened normally)
 
 ## OpenAI contract
 
-Do not refactor the Codex engine as part of another provider's work. The regression suite pins the SHA-256 of both established engine files. UI changes delegate the same `switch <name> --launch`, `save`, `add` and `repair-projects` commands. The original 20 preservation and rollback checks remain mandatory. Provider errors are isolated; Claude setup cannot prevent Codex use.
+Do not refactor the Codex engine as part of another provider's work. The regression suite pins the SHA-256 of both engine files, so every engine change is deliberate (2.1: current CLI path and second-copy-safe process rules). UI changes delegate the same `switch <name> --launch`, `save` and `repair-projects` commands; sign-in, limits and removal live in `providers/openai.py`. The original 20 preservation and rollback checks remain mandatory. Provider errors are isolated; Claude setup cannot prevent Codex use.
 
 ## Anthropic contract
 
@@ -31,7 +31,7 @@ Cold backups require Claude and terminal Code writers to stop. The destination m
 
 ## Current validation boundary
 
-Audited Claude Desktop versions: 4.16336.0, 5.1231.0 and 5.1231.2. On 5.1231.2 a real Max → Ultra → Max round trip succeeded. The original Code conversation reopened with its last pending prompt, and a new-account read-only Code session consumed a redacted local context reference and existing project files. All 10,961 original conversation message records were retained; normal native focus/artifact bookkeeping changed one metadata record without changing messages. A verified 29.1 GB local backup covers 110,952 file/link entries and managed worktrees.
+Audited Claude Desktop versions: 4.16336.0, 5.1231.0, 5.1231.2 and 19.9903.1 (code inspection). On 5.1231.2 a real round trip between two accounts and back succeeded: the original Code conversation reopened with its last pending prompt, a Code session in the other account read existing project files, and every original conversation message record was retained (normal focus and artifact bookkeeping changed one metadata record, not messages). A verified local backup covered all history and managed worktrees.
 
 `Add Claude Account` uses the same checked recovery transaction as switching, with an empty target login. It preserves all non-auth preferences, local storage, layouts and history files while opening native sign-in. This avoids native logout's broader local-storage cleanup. It also works from a signed-out state, and undo can restore the prior login even before a new sign-in completes. Browser `chrome-native-host` IPC helpers are ignored by the stopped-app guard; the main app, renderers and managed Code processes still block writes.
 
@@ -55,9 +55,17 @@ Keep the managed `com.anthropic.claude-code` helper. It is part of Claude Deskto
 
 Status refresh captures the live login without quitting Claude. It reads approved encrypted cache fields, makes a bounded read-only SQLite backup (including committed WAL data), normalizes only the private copy to DELETE journal mode, and checks the cache/identity again before publication. Changed, locked, signed-out or unrecognized inputs retry quietly without replacing saved profiles.
 
-Snapshots are immutable private directories. A small atomic index selects the latest revision per account UUID. The menu collapses credential revisions and recovery copies into one row per account, with a locally matched email label. Access-timestamp changes do not create revisions; token/cookie/version changes do. Old snapshots remain recoverable, and the directory inventory is a fallback if the index is damaged. No Keychain, live auth file or project/history database is written.
+Snapshots are immutable private directories. A small atomic index selects the latest revision per account UUID. The panel collapses credential revisions and recovery copies into one row per account, with a locally matched email label. Since 2.1 only a change to the login itself (the encrypted token settings, the app version or the `sessionKey*` cookies) creates a revision; other cookies rotate constantly and are ignored. The newest three automatic revisions per account (and the indexed one) are kept; older ones, which hold already-rotated tokens, move to the Trash. Named profiles are never pruned. The directory inventory is a fallback if the index is damaged. No Keychain, live auth file or project/history database is written.
 
-Tracking is independent of switch compatibility: a pending update can be captured safely while applying an account remains blocked. The native app runs tracking at launch and every ten seconds. No manual Claude save action is exposed in the menu.
+Tracking is independent of switch compatibility: a pending update can be captured safely while applying an account remains blocked. The app runs tracking at launch, when the panel opens and once a minute. No manual Claude save action is exposed.
+
+## Layout, limits and second copies (2.1)
+
+Claude stores project order (`code-projects-order.<account>`) and sidebar sections (`dframe-code-sections[<account>]`) per account in `claude_desktop_config.json`. A switch copies the outgoing account's values to the target inside the same transaction, keeps the file's preimage, and records the target's previous values so Undo or a failed switch restores them.
+
+Limits come from Claude Code's `get_usage` control request, run with `CLAUDE_CONFIG_DIR` set to a per-account folder under `~/.ai-account-switcher/anthropic/usage/` (created by **Connect**, a normal `claude auth login`). That login is separate from Claude Desktop's, so reading limits never touches the Desktop login. Without it, the panel uses Desktop's own `plan-usage-history.json` samples, mapped to accounts through the `claude-code-sessions/<account>/<org>` folders (percentages only).
+
+Process checks ignore any Claude process whose `--user-data-dir` names a folder other than the standard one, and reopening Claude starts a new main instance when such a second copy is running.
 
 ## Shared Code history evidence (2.0.5)
 
@@ -70,3 +78,12 @@ The normal menu remains one click per account. A completed switch's Undo shares 
 ## Automatic update compatibility (2.0.6)
 
 The installed ASAR header and main-process JavaScript are read without executing code. The check requires both known token-cache keys, the account identity, native safeStorage encryption/decryption and local Code history fields. Release numbers are diagnostic metadata, not compatibility gates. Saved profiles and undo journals still require matching machine binding, validated identities, hashes and cookie checks. Unknown runtime contracts fail closed; a real future storage change still needs a code update. Pending updates remain blocked to prevent a runtime change during a transaction.
+
+## Side by side (2.1)
+
+Electron keeps one instance per data folder, so a second window of either app runs from its own folder and never touches the main app's login.
+
+- **Codex**: `open -n -a ChatGPT.app --env CODEX_HOME=<side>/codex --env CODEX_ELECTRON_USER_DATA_PATH=<side>/app --args --user-data-dir=<side>/app`. The flag and both variables are needed on current builds. The saved login is copied into `<side>/codex/auth.json` first. Every process of the copy inherits `CODEX_HOME`, so the switcher finds them (including an agent that outlives its window) by that variable. While any of them runs, limit checks read that login without its refresh token. After they stop, a newer login for the same account is copied back to the saved profile.
+- **Claude**: `open -n -a Claude.app --args --user-data-dir=<side>`. The three approved settings and the cookie database of the account's newest saved login are placed in the folder first; the tokens stay encrypted with the same Keychain item. Signing in inside a second copy is unreliable (`claude://` callbacks go to the first copy), and seeding avoids it. The copy's login is tracked like the main one while it runs and once more after it closes, and a later switch uses the newest saved login for that account.
+- A side window quits through `NSRunningApplication.terminate` (the normal Quit), then anything it left behind is stopped.
+- Switch, Undo and Remove refuse an account whose side window is open, and the account in the main window never opens side by side.
