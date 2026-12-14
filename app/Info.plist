@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>OpenAI &amp; Anthropic Account Switcher</string>
+	<string>Subscription Manager</string>
 	<key>CFBundleExecutable</key>
-	<string>OpenAI Account Switch</string>
+	<string>Subscription Manager</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.adrienbeyk.openai-account-switch</string>
 	<key>CFBundleName</key>
-	<string>Account Switcher</string>
+	<string>Subscription Manager</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

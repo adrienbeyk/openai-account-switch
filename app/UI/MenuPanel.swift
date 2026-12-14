@@ -278,7 +278,7 @@ struct Footer: View {
                 }
                 .disabled(model.busy != nil)
                 Divider()
-                Button("Quit Account Switcher") { NSApp.terminate(nil) }
+                Button("Quit Subscription Manager") { NSApp.terminate(nil) }
                     .keyboardShortcut("q")
             } label: {
                 Image(systemName: "ellipsis.circle").font(.system(size: 13))

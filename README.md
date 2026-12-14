@@ -1,117 +1,178 @@
-# OpenAI & Anthropic Account Switcher
+<p align="center">
+  <img src="docs/hero.png" width="100%" alt="Subscription Manager: use several OpenAI and Anthropic subscriptions on one Mac. A menu bar panel lists every account with what is left of its limits.">
+</p>
 
-[![CI](https://github.com/adrienbeyk/openai-account-switch/actions/workflows/ci.yml/badge.svg)](https://github.com/adrienbeyk/openai-account-switch/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/adrienbeyk/openai-account-switch)](https://github.com/adrienbeyk/openai-account-switch/releases)
-![macOS 13+](https://img.shields.io/badge/macOS-13%2B-blue)
-[![MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+<h1 align="center">OpenAI & Anthropic Subscription Manager</h1>
 
-A macOS menu bar app for people with more than one ChatGPT or Claude subscription. It switches the account signed in to the **Codex** app and to **Claude Desktop**, and shows every account's plan, how much of each limit is left, and when it resets. Your chats, projects and settings stay where they are.
+<p align="center">
+  <b>Switch and use multiple OpenAI and Anthropic subscriptions on the same Mac.</b><br>
+  A small menu bar app for the Codex app and Claude Desktop. Switch accounts in one click, see what's left of every limit, and run two accounts side by side with the same chats.
+</p>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/panel-dark.png">
-  <img src="docs/panel-light.png" width="356" alt="The panel: an OpenAI section and an Anthropic section, one row per account with its email, plan, a bar for what is left of each limit and its reset time">
-</picture>
+<p align="center">
+  <a href="https://github.com/adrienbeyk/openai-anthropic-subscription-manager/releases/latest/download/SubscriptionManager.dmg"><img src="https://img.shields.io/badge/Download_for_Mac-.dmg-0A84FF?style=for-the-badge&logo=apple&logoColor=white" height="36" alt="Download for Mac"></a>
+  &nbsp;
+  <a href="#homebrew"><img src="https://img.shields.io/badge/Install_with-Homebrew-FBB040?style=for-the-badge&logo=homebrew&logoColor=black" height="36" alt="Install with Homebrew"></a>
+  &nbsp;
+  <a href="#from-source"><img src="https://img.shields.io/badge/Build_from-source-30363D?style=for-the-badge&logo=github&logoColor=white" height="36" alt="Build from source"></a>
+</p>
 
-- **One panel, two sections.** OpenAI (Codex) and Anthropic (Claude), one row per account, the account in use first.
-- **Usage you can read at a glance.** Each limit is a bar of what is *left*, with its reset time. Old readings turn gray.
-- **One-click switching.** The app quits, the login changes, and the app reopens on the other account. Local chats, projects and sidebar order come along.
-- **Side by side.** Open any other saved account in a second Codex or Claude window, already signed in and with your chats, to work with two subscriptions at once.
-- **Nothing to set up.** Claude accounts are saved as you sign in. Codex accounts are saved under their email.
-- **Careful by design.** Every Claude switch can be undone. Nothing is deleted: removed logins go to the Trash. Tokens are never printed, uploaded or decrypted.
+<p align="center">
+  <a href="https://github.com/adrienbeyk/openai-anthropic-subscription-manager/actions/workflows/ci.yml"><img src="https://github.com/adrienbeyk/openai-anthropic-subscription-manager/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/adrienbeyk/openai-anthropic-subscription-manager/releases"><img src="https://img.shields.io/github/v/release/adrienbeyk/openai-anthropic-subscription-manager" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/macOS-13%2B-blue" alt="macOS 13 or later">
+  <img src="https://img.shields.io/badge/Apple_silicon_%26_Intel-supported-blue" alt="Apple silicon and Intel">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
+</p>
+
+## How it works
+
+1. **Install** the app and click its icon in the menu bar.
+2. **Sign in** to each of your accounts once, the usual way. Each one is saved for you.
+3. **Click an account**, then choose **Switch** to use it, or **Open Side by Side** to use it in a second window at the same time.
+
+That's it. Your chats, projects and settings stay where they are.
+
+## Everything in one place
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/panel-dark.png">
+    <img src="docs/panel-light.png" width="400" alt="The panel: an OpenAI section and an Anthropic section. Each account shows its email, plan, how much of each limit is left and when it resets.">
+  </picture>
+</p>
+
+- **Every account, both companies.** OpenAI (Codex) on top, Anthropic (Claude) below. The account in use has a check mark.
+- **What's left, at a glance.** Each bar shows how much of a limit is *left*, and when it resets.
+- **One click to switch.** The app closes, signs in to the other account and opens again. Nothing to retype.
+- **Undo and Trash.** A Claude switch can be undone. Removing an account moves its saved login to the Trash.
+
+## Two subscriptions at once, same chats
+
+<p align="center">
+  <img src="docs/side-by-side.png" width="100%" alt="Two Codex windows on two accounts and two Claude windows on two accounts. Each pair lists the same chats.">
+</p>
+
+**Open Side by Side** starts a second Codex or Claude window on another of your accounts. It's already signed in, and your chats are there, so you can carry on any of them from its latest message instead of starting fresh.
 
 ## Install
 
-Requires macOS 13 or later, and the Codex app, Claude Desktop, or both.
+You need a Mac with macOS 13 or later, and the [Codex app](https://openai.com/codex/), [Claude Desktop](https://claude.ai/download), or both.
 
-**Homebrew**
+### Download
+
+1. Download **[SubscriptionManager.dmg](https://github.com/adrienbeyk/openai-anthropic-subscription-manager/releases/latest/download/SubscriptionManager.dmg)**.
+2. Open it and drag **Subscription Manager** to **Applications**.
+3. Open **Subscription Manager** from Applications. Its icon appears in the menu bar.
+
+The first time, macOS may say it can't check the app, because it isn't notarized by Apple. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. You only do this once.
+
+### Homebrew
 
 ```sh
-brew tap adrienbeyk/account-switcher https://github.com/adrienbeyk/openai-account-switch
-brew install --cask account-switcher
+brew tap adrienbeyk/subscription-manager https://github.com/adrienbeyk/openai-anthropic-subscription-manager
+brew install --cask subscription-manager
 ```
 
-**Disk image.** Download `AccountSwitcher-<version>.dmg` from [Releases](https://github.com/adrienbeyk/openai-account-switch/releases), open it, and drag the app to Applications.
+### From source
 
-**From source** (needs the Xcode Command Line Tools: `xcode-select --install`)
+Needs the Xcode Command Line Tools (`xcode-select --install`).
 
 ```sh
-git clone https://github.com/adrienbeyk/openai-account-switch.git
-cd openai-account-switch
+git clone https://github.com/adrienbeyk/openai-anthropic-subscription-manager.git
+cd openai-anthropic-subscription-manager
 make install
 ```
 
-Release builds are not notarized by Apple. If macOS blocks the first launch, open **System Settings → Privacy & Security** and choose **Open Anyway**. A build from source opens directly.
+A build from source opens without the Privacy & Security step.
 
-The app uses the Python 3 that ships with the Command Line Tools (`/usr/bin/python3`). If they are missing, macOS offers to install them the first time the app needs them.
+## Adding your accounts
 
-## First use
-
-Click the icon in the menu bar.
-
-- **Codex**: if the account Codex is signed in to is not saved yet, the panel offers **Save It**. Use **+** to add another account through the normal browser sign-in; it is saved under its email.
-- **Claude**: any account you sign in to in Claude Desktop is saved automatically. Use **+** to add another: Claude closes, opens signed out, and you sign in as usual.
-- **Claude reset times**: under a Claude account that shows "Reset times need a one-time sign-in", choose **Sign In…** once. This signs Claude Code in for that account in the app's own folder, so usage and reset times can be read without touching Claude Desktop's login. After **+** adds a Claude account, the panel offers this sign-in right away.
+- **Codex**: if the account you're signed in to isn't saved yet, the panel shows **Save It**. To add another, click **+** in the OpenAI section and sign in in your browser.
+- **Claude**: every account you sign in to in Claude Desktop is saved by itself. To add another, click **+** in the Anthropic section: Claude reopens signed out, and you sign in as usual.
+- **Claude reset times**: if a Claude account says "Reset times need a one-time sign-in", click **Sign In…** once.
 
 ## Using the panel
 
-| To | Do |
+| To | Do this |
 |---|---|
-| Select an account | Click its row. Its actions appear; a stray click never closes an app. |
-| Switch | **Switch** on the selected row. |
-| Work in two accounts at once | **Open Side by Side** on the selected row. **Close** quits that window. |
-| Refresh limits | **↻** in a section header for all accounts, or **↻** on a selected row. |
-| Add an account | **+** in a section header. |
-| Remove an account | The trash icon on the selected row. Its saved login goes to the Trash; chats stay. The account in use cannot be removed. |
-| Undo, restore Codex projects, quit | **⋯** at the bottom. |
+| Pick an account | Click its row. Its buttons appear. |
+| Use it | **Switch** |
+| Use it at the same time as the current one | **Open Side by Side**. **Close** quits that window. |
+| Refresh limits | **↻** next to a section name, or on the selected row |
+| Add an account | **+** next to a section name |
+| Remove an account | The trash icon on the selected row |
+| Undo, restore Codex projects, quit | **⋯** at the bottom |
 
-The panel refreshes when you open it and once a minute. Limits are checked again when they are stale: accounts in use after 5 minutes, other accounts after an hour. No account is ever switched automatically when a limit runs out.
+The panel refreshes when you open it and once a minute. It never switches accounts by itself.
 
-### Where the numbers come from
+## Questions
 
-Only each provider's own tools talk to its servers. This app makes no network requests of its own.
+<details>
+<summary><b>Is it safe? Where do my logins go?</b></summary>
+
+Everything stays on your Mac. There is no account, server, telemetry or analytics. Saved logins live in `~/.codex-accounts` and `~/.ai-account-switcher`, readable only by your user. Claude Desktop's tokens are copied as encrypted bytes and never decrypted. Codex tokens are used only by Codex's own tool. No token appears in output, logs or errors. This app makes no network requests of its own: limits are read by each provider's own tools.
+
+</details>
+
+<details>
+<summary><b>Do I keep my chats when I switch?</b></summary>
+
+Yes.
+
+- **Codex** keeps one chat history for every account. A switch changes the login and keeps your chats and projects.
+- **Claude Desktop**: your Code chats, their progress, archives, scheduled tasks, project order and sidebar sections follow you to the other account. Chats on claude.ai, Cowork sessions and published artifacts stay with the account that made them.
+
+Details: [How it works](docs/HOW_IT_WORKS.md) and [Providers](docs/PROVIDERS.md).
+
+</details>
+
+<details>
+<summary><b>How does side by side keep the same chats?</b></summary>
+
+- **Codex**: both windows use Codex's own chat database, so they list and continue the same chats. The side window also gets your settings, instructions and skills.
+- **Claude**: the side window opens with all of your Code chats, each ready to continue from its latest message. A chat you start in one window shows in the other the next time it opens. Your Claude preferences come along too, except permission settings (bypass permissions, auto mode, permission modes, trusted folders): turn those on in the side window if you want them, and it keeps them.
+- Keep each chat open in one window at a time. The panel warns you if a Claude chat is open in both.
+
+An account can be signed in to only one window at a time, because each sign-in replaces the one before. So while an account is open side by side, you can't switch to it in the main window or remove it. Its login is saved back when its window closes.
+
+Each side window has its own folder in `~/Library/Application Support/Codex-Side/` or `Claude-Side/`. Keep it while you use chats started there.
+
+Limits of a second window: Claude in Chrome, Claude scheduled tasks and Codex automations run only in the main window. If Claude updates itself, the side window may reopen as the main one: close it and open it again from the panel.
+
+</details>
+
+<details>
+<summary><b>Is this allowed?</b></summary>
+
+The app is for switching between accounts you own. It does not hide your device, rotate accounts when a limit runs out, or get around limits. Use each service within its terms ([OpenAI](https://openai.com/policies/terms-of-use/), [Anthropic](https://www.anthropic.com/legal/consumer-terms)).
+
+OpenAI limits how many paid ChatGPT accounts (Go, Plus, Pro) can be used on one device; Free and work plans don't count. If ChatGPT says "Device limit reached", that account can't be used on this Mac. See [Understanding card and device limits in ChatGPT](https://help.openai.com/en/articles/20001559).
+
+</details>
+
+<details>
+<summary><b>Where do the numbers come from?</b></summary>
 
 | | Account in use | Other saved accounts |
 |---|---|---|
-| **Codex** | `codex app-server` with a copy of the login that has no refresh token, so it can read but never renew (and so never disturb) the running app's login | `codex app-server` with the saved login; a renewed login is saved back |
-| **Claude** | Claude Code's usage report after the one-time **Sign In…**; before that, Claude Desktop's own usage record (percentages, no reset times) | Same |
+| **Codex** | `codex app-server` with a copy of the login that can read but never renew, so the running app is never disturbed | `codex app-server` with the saved login; a renewed login is saved back |
+| **Claude** | Claude Code's usage report after the one-time **Sign In…**; before that, Claude Desktop's own usage record (no reset times) | Same |
 
-An account open side by side is read like the account in use: from its own window's login, never renewed from here.
+A reading older than 3 hours is drawn in gray. A limit whose reset time has passed shows as renewed. Accounts in use are checked again after 5 minutes, others after an hour.
 
-A reading older than 3 hours is drawn in gray. A limit whose reset time has passed shows as renewed.
+</details>
 
-## What stays when you switch
+<details>
+<summary><b>How do I uninstall it?</b></summary>
 
-**Codex.** One conversation store is kept for every account. The switch swaps `~/.codex/auth.json` and the account-scoped project view, after stopping the app, its background agent and the VS Code extension's agent so no old token is written back. Details: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
+```sh
+brew uninstall --cask subscription-manager
+```
 
-**Claude Desktop.** Only the login (three encrypted settings and the cookie database) is replaced, in a journaled transaction that can be undone. Your local Code chats, their progress, archives, queued input, scheduled tasks, project order and sidebar sections follow you to the other account. Transcripts, project files, the Keychain and Claude Code in the terminal are not touched. Cloud chats, Cowork sessions and published artifacts keep their original owner. Details: [docs/PROVIDERS.md](docs/PROVIDERS.md).
+Or drag **Subscription Manager** from Applications to the Trash. Saved logins stay in `~/.codex-accounts` and `~/.ai-account-switcher` until you remove them (`brew uninstall --zap --cask subscription-manager` moves the second one to the Trash). Side-by-side folders in `~/Library/Application Support` hold chats and are left for you.
 
-A second copy of Claude or Codex started with its own `--user-data-dir` is never quit or switched.
-
-## Side by side
-
-**Open Side by Side** starts one more Codex or Claude window, signed in to a saved account you are not using in the main window, so two subscriptions can work at once. It uses the login the switcher already saved, so there is no new sign-in. You can open one window per account.
-
-**Your chats come along.**
-
-- **Codex**: both windows use Codex's own thread database (through `CODEX_SQLITE_HOME`), so they list and continue the same chats. The side window also gets your settings and instructions, copied each time it opens, and your skills, linked. The first time, Codex asks a few setup questions.
-- **Claude**: the side window opens with all of your Code chats. Each continues from its latest turn, because both windows read the same transcripts. While both run, a chat started in one is added to the other within a minute; a window shows chats added this way the next time it opens. Your Claude preferences (effort, project order, sections and the like) come along each time it opens, except permission settings: bypass permissions, auto mode, permission modes and trusted folders. Turn those on in the side window if you want them; it keeps them.
-- Keep each chat open in one window at a time: two windows writing the same chat would mix up its history. The panel warns when a Claude chat is open in both.
-
-**One login, one holder.** A window renews its account's login as it works, and renewing retires the previous login. So one account can't run in two windows at once, and an account open side by side can't be switched to in the main window or removed until its side window closes. The renewed login is saved back automatically.
-
-Each side window keeps its own folder: `~/Library/Application Support/Codex-Side/<name>` or `~/Library/Application Support/Claude-Side/<account>`. It holds that window's settings and, for Codex, the files of chats started there, so keep it while you use those chats.
-
-Limits of a second window:
-
-- **Claude**: Claude in Chrome and scheduled tasks run only in the main window. A window can remove worktrees of chats it hasn't loaded yet, so reopen the other window before you clean up worktrees. If Claude updates itself, the side window may reopen as the main one: close it and open it again from the panel.
-- **Codex**: automations run only in the main window.
-
-## Privacy and fair use
-
-- No telemetry, analytics or accounts of its own. Everything stays on your Mac: saved logins in `~/.codex-accounts` and `~/.ai-account-switcher`, readable only by your user.
-- Claude Desktop's tokens are copied as encrypted bytes and never decrypted. Codex tokens are used only by Codex's own tool. Neither appears in output, logs or errors.
-- The app is for switching between accounts you own. It does not hide your device, rotate accounts when a limit is reached, or work around limits. Use each service within its terms ([OpenAI](https://openai.com/policies/terms-of-use/), [Anthropic](https://www.anthropic.com/legal/consumer-terms)).
-- OpenAI limits how many paid ChatGPT accounts (Go, Plus, Pro) can be used on one device; Free and work plans don't count. If ChatGPT says "Device limit reached", that account can't be used on this Mac. See [Understanding card and device limits in ChatGPT](https://help.openai.com/en/articles/20001559).
+</details>
 
 ## Command line
 
@@ -129,33 +190,27 @@ account-switcher anthropic login <account-id>   # one-time sign-in for usage and
 account-switcher anthropic side <account-id>
 ```
 
-`make install-cli PREFIX=/opt/homebrew` links `account-switcher` and the original `codex-account-switch` engine into your path.
-
-## Uninstall
-
-```sh
-brew uninstall --cask account-switcher   # or drag the app to the Trash
-```
-
-Saved logins stay until you remove them: `~/.codex-accounts` (Codex) and `~/.ai-account-switcher` (Claude logins, usage cache). `brew uninstall --zap --cask account-switcher` also moves the second folder to the Trash. Side-by-side folders (`Codex-Side`, `Claude-Side` in `~/Library/Application Support`) hold chats and are left for you to keep or delete.
+`make install-cli PREFIX=/opt/homebrew` puts `account-switcher` and the `codex-account-switch` engine on your path.
 
 ## Development
 
 ```sh
 make test    # Python tests, engine syntax check, Swift lifecycle checks
-make build   # app bundle in .build.noindex/
+make build   # universal app bundle in .build.noindex/
 make dmg     # disk image and checksum in dist/
 ```
 
-No third-party dependencies:
+No third-party dependencies.
 
-- `app/`: status item, SwiftUI panel (`app/UI/MenuPanel.swift`) and the app lifecycle around a switch.
-- `account_switcher/`: the JSON command line the app calls. `usage.py` reads plans and limits; `side.py` finds, opens and closes side-by-side windows; `providers/openai.py` and `providers/anthropic.py` hold each provider's rules; `claude_history.py` carries Claude's local Code sidebar.
-- `bin/codex-account-switch`: the Codex switch engine (also usable on its own).
-- `tests/`: isolated round trips, rollback, history preservation and probe behaviour.
+- `app/`: the menu bar item, the SwiftUI panel (`app/UI/MenuPanel.swift`) and the app around a switch.
+- `account_switcher/`: the JSON command line the app calls. `usage.py` reads plans and limits, `side.py` opens and closes side-by-side windows, `providers/` holds each provider's rules, and `claude_history.py` carries Claude's Code chats.
+- `bin/codex-account-switch`: the Codex switch engine, also usable on its own.
+- `tests/`: isolated round trips, rollback, chat preservation and side-by-side behaviour.
 
-To release: set the version in `app/Info.plist`, `account_switcher/__init__.py` and `Casks/account-switcher.rb`, add a `CHANGELOG.md` entry, then push a tag such as `v2.1.0`. The release workflow runs the tests, builds the disk image and publishes it with its checksum.
+To release: set the version in `app/Info.plist`, `account_switcher/__init__.py` and `Casks/subscription-manager.rb`, add a `CHANGELOG.md` entry, and push a tag such as `v2.1.0`. The release workflow tests, builds and publishes the disk image with its checksum.
 
 Bug reports and pull requests are welcome. Please read [SECURITY.md](SECURITY.md) before reporting anything that involves logins.
 
-MIT © Adrien Beyk. Independent project; not affiliated with OpenAI or Anthropic.
+---
+
+MIT © Adrien Beyk. An independent project, not affiliated with or endorsed by OpenAI or Anthropic. OpenAI, ChatGPT, Codex, Anthropic and Claude are trademarks of their owners; their logos appear only to show which apps this works with.

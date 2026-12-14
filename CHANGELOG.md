@@ -2,8 +2,11 @@
 
 ## 2.1.0
 
+- Renamed **Subscription Manager** (the repository is now `openai-anthropic-subscription-manager`). Installing it replaces the older "OpenAI Account Switch" app; saved logins and settings are kept.
+- One universal app for Apple silicon and Intel Macs, built for macOS 13 or later. Earlier builds needed the macOS version they were built on.
+- A disk image that always has the same name, so the README's Download button gets the latest release.
 - New panel in place of the menu: an OpenAI section and an Anthropic section, one row per account with its email, plan, a bar of what is left of each limit, the reset time and the reading's age. Click a row to select it; Switch, Refresh and Remove appear there. **+** and **↻** in each section header.
-- Live limits from each provider's own tool: `codex app-server` for Codex (the login in use is read without its refresh token, so the running app's login is never renewed or disturbed) and Claude Code's usage report for Claude (**Connect** once per account), with Claude Desktop's own usage record as a fallback. Old readings are drawn in gray; windows whose reset time has passed show as renewed.
+- Live limits from each provider's own tool: `codex app-server` for Codex (the login in use is read without its refresh token, so the running app's login is never renewed or disturbed) and Claude Code's usage report for Claude (**Sign In…** once per account), with Claude Desktop's own usage record as a fallback. Old readings are drawn in gray; windows whose reset time has passed show as renewed.
 - Open Side by Side: any saved account you are not using opens in one more Codex or Claude window, already signed in with its saved login. While it is open it can't be switched to or removed; its renewed login is saved back when it closes.
 - Side windows bring your chats. Codex windows share Codex's thread database, settings, instructions and skills. Claude windows open with every Code chat (each continues from its latest turn) and Claude's preferences, and exchange newly started chats with the main window. Permission settings (bypass permissions, auto mode, permission modes, trusted folders) are never copied; each window keeps its own. The panel warns when one Claude chat is open in two windows.
 - Claude reset times: a clear "Reset times need a one-time sign-in" line with **Sign In…** replaces "Connect Limits", and a newly added Claude account is offered it right away.
