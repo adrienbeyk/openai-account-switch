@@ -27,6 +27,90 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def foreign_copy(row, owned, keep_quit_marks=False):
+    """A chat record as another login's namespace may use it.
+
+    Local session identity, history, permission choices, forks and worktree
+    routes carry over. Remote Control, published cloud artifacts (including
+    automatic reply monitors) and connector routing belong to the login that
+    made them, so the destination keeps its own. Only freshly outgoing quit
+    marks may resume in the destination.
+    """
+    row = dict(row)
+    row['bridgeSessionIds'] = owned.get('bridgeSessionIds', [])
+    if 'publishedArtifacts' in row or 'publishedArtifacts' in owned:
+        row['publishedArtifacts'] = owned.get('publishedArtifacts', [])
+    if 'remoteMcpServersConfig' in owned:
+        row['remoteMcpServersConfig'] = owned['remoteMcpServersConfig']
+    else:
+        row.pop('remoteMcpServersConfig', None)
+    for key in ('error', 'errorAt', 'priorErrorMark'):
+        row.pop(key, None)
+    if not keep_quit_marks:
+        for key in CUT_KEYS: row.pop(key, None)
+    return row
+
+
+def tombstones(directory):
+    return {p.name.removeprefix('deleted_').removesuffix('.json') for p in directory.glob('deleted_*')}
+
+
+def chat_records(directory):
+    """{file name: path} for a namespace's Code chat records, regular files only."""
+    found = {}
+    if directory.is_dir() and not directory.is_symlink():
+        for p in directory.glob('local_*.json'):
+            if RECORD.fullmatch(p.name) and p.is_file() and not p.is_symlink() and p.stat().st_size <= 10 * 1024 * 1024:
+                found[p.name] = p
+    return found
+
+
+def share_chats(source, target, replace_older=False):
+    """Copy Code chat records from one window's namespace into another's.
+
+    Transcripts stay in Claude Code's shared pool and a resumed chat keeps its
+    transcript, so a record is all a window needs to list a chat and continue it
+    from its latest turn. A running window's records are only added to, never
+    rewritten under it; with replace_older (the target window is closed) a newer
+    record also replaces an older copy. Deleted chats never come back.
+    Returns how many records were written.
+    """
+    deleted = tombstones(target) | tombstones(source)
+    mine = chat_records(target)
+    written, archived, restored = 0, set(), set()
+    for name, path in sorted(chat_records(source).items()):
+        if path.stem in deleted or path.stem.removeprefix('local_') in deleted:
+            continue
+        here = mine.get(name)
+        if here is not None and not replace_older:
+            continue
+        try:
+            row = read_json(path)
+            owned = read_json(here) if here is not None else {}
+        except (SafetyError, OSError):
+            continue
+        activity = row.get('lastActivityAt', 0)
+        if row.get('sessionId') != path.stem or not isinstance(activity, (int, float)):
+            continue
+        if here is not None and not activity > owned.get('lastActivityAt', 0):
+            continue
+        private_dir(target)
+        atomic(target / name, encoded(foreign_copy(row, owned)))
+        written += 1
+        (archived if row.get('isArchived') else restored).add(row['sessionId'])
+    index = target / 'archived-sessions.idx'
+    if written and (archived or index.exists()):
+        try:
+            current = read_json(index) if index.exists() else {'v': 1, 'archived': []}
+        except SafetyError:
+            current = None
+        if isinstance(current, dict) and isinstance(current.get('archived'), list):
+            ids = (set(current['archived']) | archived) - restored
+            if ids != set(current['archived']):
+                atomic(index, encoded({**current, 'archived': sorted(ids)}))
+    return written
+
+
 class CodeHistory:
     def __init__(self, env, stopped, safe_path):
         self.env, self.stopped, self.safe_path = env, stopped, safe_path
@@ -115,27 +199,9 @@ class CodeHistory:
                 continue  # Never resurrect a native deleted-session tombstone.
             row = dict(row)
             if p.parent != target:
-                # Remote Control belongs to its original login. Keep local session
-                # identity, history, permission choices, forks and worktree routes.
                 target_file = target / name
                 owned = read_json(target_file) if target_file.exists() else {}
-                row['bridgeSessionIds'] = owned.get('bridgeSessionIds', [])
-                # Published cloud artifacts (including automatic reply monitors)
-                # cannot be used by another login. Retain each owner's references
-                # when returning, rather than replacing them with a foreign copy.
-                if 'publishedArtifacts' in row or 'publishedArtifacts' in owned:
-                    row['publishedArtifacts'] = owned.get('publishedArtifacts', [])
-                # Connector UUIDs and auth routing are also account-specific.
-                # A new local record lets Claude resolve its current connectors.
-                if 'remoteMcpServersConfig' in owned:
-                    row['remoteMcpServersConfig'] = owned['remoteMcpServersConfig']
-                else:
-                    row.pop('remoteMcpServersConfig', None)
-                for key in ('error', 'errorAt', 'priorErrorMark'):
-                    row.pop(key, None)
-                # Only freshly outgoing quit marks may resume in the destination.
-                if p.parent != source:
-                    for key in CUT_KEYS: row.pop(key, None)
+                row = foreign_copy(row, owned, keep_quit_marks=p.parent == source)
             records[name] = row
             origins[p.stem] = p.parent
             desired[target / name] = encoded(row)

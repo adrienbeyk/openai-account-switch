@@ -15,7 +15,7 @@ A macOS menu bar app for people with more than one ChatGPT or Claude subscriptio
 - **One panel, two sections.** OpenAI (Codex) and Anthropic (Claude), one row per account, the account in use first.
 - **Usage you can read at a glance.** Each limit is a bar of what is *left*, with its reset time. Old readings turn gray.
 - **One-click switching.** The app quits, the login changes, and the app reopens on the other account. Local chats, projects and sidebar order come along.
-- **Side by side.** Open any other saved account in a second Codex or Claude window, already signed in, to work with two subscriptions at once.
+- **Side by side.** Open any other saved account in a second Codex or Claude window, already signed in and with your chats, to work with two subscriptions at once.
 - **Nothing to set up.** Claude accounts are saved as you sign in. Codex accounts are saved under their email.
 - **Careful by design.** Every Claude switch can be undone. Nothing is deleted: removed logins go to the Trash. Tokens are never printed, uploaded or decrypted.
 
@@ -89,16 +89,22 @@ A second copy of Claude or Codex started with its own `--user-data-dir` is never
 
 ## Side by side
 
-**Open Side by Side** starts one more Codex or Claude window signed in to a saved account you are not using in the main window. It uses the login the switcher already saved, so there is no new sign-in. You can open one window per account.
+**Open Side by Side** starts one more Codex or Claude window, signed in to a saved account you are not using in the main window, so two subscriptions can work at once. It uses the login the switcher already saved, so there is no new sign-in. You can open one window per account.
 
-- Each window has its own folder: `~/Library/Application Support/Codex-Side/<name>` or `~/Library/Application Support/Claude-Side/<account>`. Its chats stay there when it closes and come back when you open it again.
-- One login has one holder. While a side window is open, its account can't be switched to in the main window or removed. When it closes, the login it renewed is saved back automatically.
-- The account in the main window never opens side by side.
+**Your chats come along.**
+
+- **Codex**: both windows use Codex's own thread database (through `CODEX_SQLITE_HOME`), so they list and continue the same chats. The side window also gets your settings and instructions, copied each time it opens, and your skills, linked. The first time, Codex asks a few setup questions.
+- **Claude**: the side window opens with all of your Code chats. Each continues from its latest turn, because both windows read the same transcripts. While both run, a chat started in one is added to the other within a minute; a window shows chats added this way the next time it opens.
+- Keep each chat open in one window at a time: two windows writing the same chat would mix up its history. The panel warns when a Claude chat is open in both.
+
+**One login, one holder.** A window renews its account's login as it works, and renewing retires the previous login. So one account can't run in two windows at once, and an account open side by side can't be switched to in the main window or removed until its side window closes. The renewed login is saved back automatically.
+
+Each side window keeps its own folder: `~/Library/Application Support/Codex-Side/<name>` or `~/Library/Application Support/Claude-Side/<account>`. It holds that window's settings and, for Codex, the files of chats started there, so keep it while you use those chats.
 
 Limits of a second window:
 
-- **Codex**: it keeps its own chat list (Codex hides chats made under another account anyway) and starts with default settings. The first time, Codex asks a few setup questions.
-- **Claude**: it keeps its own local Code chat list. Claude in Chrome works only in the main window. Don't open the same project folder in both windows, because they can remove each other's worktrees. If Claude updates itself, the side window may reopen as the main one: close it and open it again from the panel.
+- **Claude**: Claude in Chrome and scheduled tasks run only in the main window. A window can remove worktrees of chats it hasn't loaded yet, so reopen the other window before you clean up worktrees. If Claude updates itself, the side window may reopen as the main one: close it and open it again from the panel.
+- **Codex**: automations run only in the main window.
 
 ## Privacy and fair use
 

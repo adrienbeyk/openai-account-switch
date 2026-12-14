@@ -101,18 +101,17 @@ def trash(path, label, home=None):
     if path.is_symlink() or not path.exists():
         raise SafetyError("Nothing to move to the Trash.")
     bin_ = Path(home or Path.home()) / '.Trash'
-    bin_.mkdir(exist_ok=True)
-    stamp = time.strftime('%Y-%m-%d %H.%M.%S')
-    target = bin_ / ('%s (%s)' % (re.sub(r'[/:]', '-', label), stamp))
-    i = 2
-    while target.exists():
-        target = bin_ / ('%s (%s) %d' % (re.sub(r'[/:]', '-', label), stamp, i))
-        i += 1
+    base = '%s (%s)' % (re.sub(r'[/:]', '-', label), time.strftime('%Y-%m-%d %H.%M.%S'))
     try:
+        bin_.mkdir(exist_ok=True)
+        target, i = bin_ / base, 2
+        while target.exists():
+            target, i = bin_ / ('%s %d' % (base, i)), i + 1
         os.rename(path, target) if os.stat(path).st_dev == os.stat(bin_).st_dev else shutil.move(str(path), str(target))
         return target
     except PermissionError:
-        return _finder_trash(path, target.name)
+        # Looking inside ~/.Trash can be refused too; the system picks a free name.
+        return _finder_trash(path, base)
 
 
 def _finder_trash(path, name):
@@ -122,9 +121,13 @@ def _finder_trash(path, name):
     script = ('function run(argv) { ObjC.import("Foundation"); var out = Ref(); '
               'var ok = $.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError('
               '$.NSURL.fileURLWithPath(argv[0]), out, null); return ok ? ObjC.unwrap(out[0].path) : ""; }')
-    done = subprocess.run(['/usr/bin/osascript', '-l', 'JavaScript', '-e', script, str(named)],
-                          capture_output=True, text=True, timeout=60)
-    if not done.stdout.strip():
-        os.rename(named, path)
+    try:
+        done = subprocess.run(['/usr/bin/osascript', '-l', 'JavaScript', '-e', script, str(named)],
+                              capture_output=True, text=True, timeout=60).stdout.strip()
+    except subprocess.SubprocessError:
+        done = ''
+    if not done:
+        if named.exists():
+            os.rename(named, path)
         raise SafetyError("Could not move an old copy to the Trash.")
-    return Path(done.stdout.strip())
+    return Path(done)

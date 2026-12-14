@@ -6,12 +6,14 @@ copies by that folder, start them through LaunchServices and quit them.
 """
 import os
 from pathlib import Path
+import re
 import signal
 import subprocess
 import time
 
 CODEX_APP = Path('/Applications/ChatGPT.app')
 CLAUDE_APP = Path('/Applications/Claude.app')
+CHAT = re.compile(r'--(?:resume|session-id)[= ]([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})')
 
 
 def table():
@@ -57,6 +59,38 @@ def copies(app, root, rows=None):
     return found
 
 
+def windows(app, root, rows):
+    """{pid: window} for the app's main window ('') and each side copy (its folder name)."""
+    exe = str(app / 'Contents/MacOS' / app.stem)
+    found = {pid: '' for pid, _, args in rows
+             if (args == exe or args.startswith(exe + ' ')) and ' --type=' not in args and '--user-data-dir=' not in args}
+    for name, pids in copies(app, root, rows).items():
+        found.update({pid: name for pid in pids})
+    return found
+
+
+def shared_chats(app, root, rows=None):
+    """Claude Code chats that run in more than one window at once.
+
+    Each open chat runs its own Claude Code process with the chat's id on its
+    command line; its parent chain leads to the window that started it.
+    """
+    rows = table() if rows is None else rows
+    owner = windows(app, root, rows)
+    parent = {pid: ppid for pid, ppid, _ in rows}
+    seen = {}
+    for pid, _, args in rows:
+        match = CHAT.search(args)
+        if not match:
+            continue
+        hops = 0
+        while pid in parent and pid not in owner and hops < 64:
+            pid, hops = parent[pid], hops + 1
+        if pid in owner:
+            seen.setdefault(match.group(1), set()).add(owner[pid])
+    return sorted(chat for chat, where in seen.items() if len(where) > 1)
+
+
 def descendants(pids, rows=None):
     rows = rows if rows is not None else table()
     children = {}
@@ -99,7 +133,9 @@ def quit_copy(mains, others=(), wait=20):
     Returns True when everything stopped.
     """
     mains = list(mains)
-    family = [p for p in descendants(mains) + list(others) if p not in mains]
+    rows = table()
+    known = {pid: args for pid, _, args in rows}
+    family = [p for p in descendants(mains, rows) + list(others) if p not in mains]
     for pid in mains:
         # NSRunningApplication.terminate sends the normal Quit event to this one instance.
         subprocess.run(['/usr/bin/osascript', '-l', 'JavaScript', '-e',
@@ -108,12 +144,16 @@ def quit_copy(mains, others=(), wait=20):
     deadline = time.monotonic() + wait
     while time.monotonic() < deadline and any(alive(p) for p in mains):
         time.sleep(0.25)
-    for pid in [p for p in mains + family if alive(p)]:
+    def left():
+        # A pid can be reused while we wait: only an unchanged command line is still ours.
+        now = {pid: args for pid, _, args in table()}
+        return [p for p in mains + family if p in known and now.get(p) == known[p]]
+    for pid in left():
         try:
             os.kill(pid, signal.SIGTERM)
         except ProcessLookupError:
             pass
     deadline = time.monotonic() + 5
-    while time.monotonic() < deadline and any(alive(p) for p in mains + family):
+    while time.monotonic() < deadline and left():
         time.sleep(0.25)
-    return not any(alive(p) for p in mains + family)
+    return not left()

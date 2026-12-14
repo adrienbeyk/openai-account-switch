@@ -211,8 +211,23 @@ take_lock() {
   [ -n "${ACCOUNT_SWITCHER_LOCK_HELD:-}" ] && return 0
   local dir="${ACCOUNT_SWITCHER_STATE:-$HOME/.ai-account-switcher/openai}"
   mkdir -p "$dir" && chmod 700 "$dir"
+  [ -e "$dir/.lock" ] || { : >> "$dir/.lock" && chmod 600 "$dir/.lock"; }  # flock needs the file
   zmodload zsh/system && zsystem flock -t 60 "$dir/.lock" 2>/dev/null \
     || err "another account switcher operation is running; try again in a moment"
+}
+# A side-by-side window holds its account's login while it runs, and renews it.
+# One login has one holder; a renewed login is saved back by the switcher.
+side_guard() {
+  local home="$HOME/Library/Application Support/Codex-Side/$1/codex" line out
+  out=$(/bin/ps -E -xww -o command= 2>/dev/null)
+  for line in "${(f)out}"; do
+    [[ "$line" == *" CODEX_HOME=$home "* || "$line" == *" CODEX_HOME=$home" ]] \
+      && err "'$1' is open side by side; close that window first"
+  done
+  if [ -z "${ACCOUNT_SWITCHER_LOCK_HELD:-}" ] && [ "$home/auth.json" -nt "$STORE/$1/auth.json" ]; then
+    err "'$1' has a newer login from its side-by-side window; run 'account-switcher openai status' to save it, then switch"
+  fi
+  return 0
 }
 stop_app() {
   local app="$1" deadline pid
@@ -319,6 +334,7 @@ cmd_switch() {
   ensure_store
   take_lock
   [ -f "$STORE/$target/auth.json" ] || err "no profile '$target' (run: codex-account-switch list)"
+  side_guard "$target"
   local app; app=$(find_app) || err "Codex desktop app not found"
   local act; act=$(active_name)
   local was_running=0; app_is_running && was_running=1

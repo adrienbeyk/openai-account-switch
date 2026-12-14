@@ -22,7 +22,7 @@ import tempfile
 import uuid
 from .. import backup, side, usage
 from concurrent.futures import ThreadPoolExecutor
-from ..claude_history import CodeHistory
+from ..claude_history import UUID, CodeHistory, share_chats
 from ..common import SafetyError, atomic, digest, locked, name_checked, private_dir, read_json, trash, write_json
 
 AUTH_KEYS = ('oauth:tokenCache', 'oauth:tokenCacheV2', 'lastKnownAccountUuid')
@@ -431,17 +431,18 @@ class Anthropic:
             self._track(data)
 
     def _track(self, data=None):
+        """True once the folder's current login is saved; False when it must wait."""
         data = data or self.env.data
         config_path = data / 'config.json'
         self.safe_path(data)
         self.safe_path(self.env.store)
         if True:
             if self.pending():
-                return
+                return False
             config = read_json(config_path)
             fields = self.auth(config)
             if any(k.startswith('oauth:tokenCache') and k not in AUTH_KEYS for k in config):
-                return
+                return False
             version = self.version()
             self.safe_path(config_path)
             cookies = data / 'Cookies'
@@ -453,14 +454,14 @@ class Anthropic:
                 self._snapshot_cookies(snapshot, data)
                 self.check_cookies(snapshot)
                 if self.auth(read_json(config_path)) != fields or self.version() != version:
-                    return  # Login changed during capture; the next poll tries again.
+                    return False  # Login changed during capture; the next poll tries again.
                 fingerprint = hashlib.sha256((json.dumps({'fields': fields, 'version': version}, sort_keys=True) + self._cookie_fingerprint(snapshot)).encode()).hexdigest()
                 try:
                     remembered = self._tracked()['accounts'].get(fields['lastKnownAccountUuid'], {})
                     prior, meta, _ = self.capsule(remembered.get('profile', ''))
                     if meta.get('fingerprint') == fingerprint:
                         self._remember(prior, config)
-                        return
+                        return True
                 except (SafetyError, OSError):
                     pass
                 name = 'auto-' + fingerprint[:48]
@@ -482,6 +483,7 @@ class Anthropic:
                     os.rename(staging, root)
                 self._remember(root, config)
                 self._prune_quietly(snapshots=True)
+                return True
             finally:
                 if staging.exists():
                     shutil.rmtree(staging)  # Only our unpublished temporary snapshot.
@@ -659,8 +661,13 @@ class Anthropic:
             saved = read_json(path.parent / 'config.json')
             if any(k.startswith('oauth:tokenCache') and k not in AUTH_KEYS for k in saved):
                 raise SafetyError('Recovery authentication format was not recognized.')
-            if saved.get('lastKnownAccountUuid') and saved.get('lastKnownAccountUuid') in self.side_open():
+            prior = saved.get('lastKnownAccountUuid')
+            if prior and prior in self.side_open():
                 raise SafetyError('That account is open side by side. Close that copy first, then undo.')
+            if prior and self._renewed_since(prior, saved, (path.parent / 'config.json').stat().st_mtime):
+                # The switch record holds a login the side copy has since renewed (and
+                # spent); restoring it would sign Claude out. Switch uses the newest one.
+                raise SafetyError('That account was used side by side after the switch. Use Switch to go back to it.')
             if any(saved.get(k) for k in AUTH_KEYS[:2]):
                 self.auth(saved)
             # Save current credentials before an explicit undo too.
@@ -673,6 +680,20 @@ class Anthropic:
             self._rollback(path.parent, journal)
             self._prune_quietly()
             return {'message': 'Previous Claude login restored. Recent recovery snapshots are kept.'}
+
+    def _renewed_since(self, identity, config, since):
+        """True when an account's newest saved login differs from `config` and was
+        saved after `since` (a side-by-side copy renewed it). Callers hold the lock."""
+        self._sync_sides()
+        try:
+            name = self._tracked()['accounts'].get(identity, {}).get('profile')
+            if not name:
+                return False
+            _, meta, fields = self.capsule(name)
+            saved = datetime.fromisoformat(meta.get('saved', '')).timestamp()
+        except (SafetyError, OSError, ValueError, TypeError):
+            return False
+        return saved > since and any(fields.get(k) != config.get(k) for k in AUTH_KEYS)
 
     # ---- retention -------------------------------------------------------
     def _retire(self, paths, label):
@@ -693,8 +714,8 @@ class Anthropic:
                     trash(leftover, 'Account Switcher - older Claude copies', self.env.home)
             # Callers hold the store lock.
             self._prune_snapshots() if snapshots else self._prune_history()
-        except (SafetyError, OSError):
-            pass
+        except Exception:
+            pass  # Includes a stuck Trash request; the next tidy retries.
 
     def _prune_snapshots(self):
         """Keep the newest copies of each login; older ones hold rotated, unusable tokens."""
@@ -853,23 +874,76 @@ class Anthropic:
                 found[identity] = pids
         return found
 
+    def _main_namespace(self):
+        """Claude's own Code chat folder for the account it is using."""
+        try:
+            identity = read_json(self.env.config).get('lastKnownAccountUuid')
+            return self.history.namespace(identity) if identity else None
+        except (SafetyError, OSError, ValueError):
+            return None
+
+    def _side_namespace(self, folder, identity):
+        """A side copy's Code chat folder (account, then organization)."""
+        root = folder / 'claude-code-sessions' / identity
+        own = [d for d in root.glob('*') if UUID.fullmatch(d.name) and d.is_dir() and not d.is_symlink()]
+        if own:
+            return own[0] if len(own) == 1 else None  # Several organizations: leave it alone.
+        try:
+            known = [d for d in self.history.namespaces() if d.parent.name == identity]
+        except SafetyError:
+            return None
+        return root / known[0].name if len(known) == 1 else None
+
+    def _share_chats(self, folder, identity, opening=False):
+        """Both windows list the same Code chats. Transcripts are already shared,
+        so a chat continued in either window picks up from its latest turn.
+        Opening a copy brings in every chat (newer copies win); while either
+        window runs, chats started in one are added to the other. Callers hold
+        the store lock. Returns how many records were written."""
+        main, mine = self._main_namespace(), self._side_namespace(folder, identity)
+        if main is None or mine is None:
+            return 0
+        self.safe_path(main)
+        self.safe_path(mine)
+        if opening:
+            return share_chats(main, mine, replace_older=True)
+        return share_chats(main, mine) + share_chats(mine, main)
+
+    def _chat_title(self, chat):
+        """The title of the chat a Claude Code process continues, if known."""
+        main = self._main_namespace()
+        for path in (sorted(main.glob('local_*.json')) if main else []):
+            try:
+                row = read_json(path)
+            except SafetyError:
+                continue
+            if chat in (row.get('cliSessionId'), row.get('lastAssistantCliSessionId')):
+                return row.get('title') or None
+        return None
+
     def _sync_sides(self, running=None):
         """A side copy renews its account's login while it runs. Save it while it
-        runs and once more after it closes, so the newest login is never lost.
-        Callers hold the store lock."""
+        runs and once more after it closes, so the newest login is never lost,
+        and keep both windows' chat lists in step. Callers hold the store lock."""
         running = self.side_open() if running is None else running
         registry = self._side_registry()
         changed = False
         for name, item in registry.items():
             folder = self.env.side_root / name
-            live = self._side_identity(folder) in running
+            identity = self._side_identity(folder)
+            live = identity in running
             if not live and item.get('synced'):
                 continue
             try:
-                self._track(folder)
+                saved = self._track(folder)
             except (SafetyError, OSError, sqlite3.Error):
                 continue  # Busy or signed out: retried on the next refresh.
-            if not live:
+            try:
+                if identity:
+                    self._share_chats(folder, identity)
+            except (SafetyError, OSError):
+                pass  # The chat lists catch up on the next refresh.
+            if not live and saved:
                 item['synced'] = True
                 changed = True
         if changed:
@@ -911,6 +985,10 @@ class Anthropic:
                 with closing(sqlite3.connect(str(folder / 'Cookies'))) as target:
                     source.backup(target)
             (folder / 'Cookies').chmod(0o600)
+            try:
+                chats = self._share_chats(folder, identity, opening=True)
+            except (SafetyError, OSError):
+                chats = 0  # The copy still opens; its chat list fills on the next refresh.
             registry = self._side_registry()
             registry[folder.name] = {'identity': identity, 'synced': False,
                                      'opened': datetime.now(timezone.utc).isoformat()}
@@ -919,7 +997,7 @@ class Anthropic:
                 self._launch(self.env.app, folder)
             except (OSError, subprocess.SubprocessError):
                 raise SafetyError('Claude could not be started. Check that it is in Applications.')
-            return {'message': 'Opened %s side by side.' % label}
+            return {'message': 'Opened %s side by side.' % label, 'chats': chats}
 
     def close_side(self, identity):
         uuid.UUID(identity)
@@ -1056,7 +1134,7 @@ class Anthropic:
                     continue
             if identity not in tracked['accounts'] and not stale:
                 raise SafetyError('Unknown Claude account.')
-            if identity in self.side_open():
+            if identity in self.side_open() or self.side_dir(identity).name in self._copies():
                 raise SafetyError('Close its side-by-side copy before removing this account.')
             label = tracked['accounts'].get(identity, {}).get('label', 'Claude ' + identity[:8])
             d = self.usage_dir(identity)
@@ -1094,8 +1172,8 @@ class Anthropic:
             pass  # Busy/changing/signed-out logins retry quietly; saved accounts remain.
         running = {}
         try:
-            running = self.side_open()
             with locked(self.env.store):
+                running = self.side_open()
                 self._sync_sides(running)
         except (SafetyError, OSError):
             pass
@@ -1122,6 +1200,15 @@ class Anthropic:
             blockers.insert(0, 'An interrupted switch needs recovery. Use Undo Claude Switch.')
         if current and current in running:
             blockers.append('Claude and a side-by-side copy use the same account. Close one of them.')
+        if running:
+            try:
+                twice = side.shared_chats(self.env.app, self.env.side_root)
+            except (OSError, subprocess.SubprocessError):
+                twice = []
+            for chat in twice[:3]:
+                title = self._chat_title(chat)
+                blockers.append('%s is open in two Claude windows. Keep it open in one, or both will write to it.'
+                                % ('“%s”' % title if title else 'A chat'))
         profiles = []
         active = ''
         try:

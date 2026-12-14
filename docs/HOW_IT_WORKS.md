@@ -37,7 +37,7 @@ The signed-in account, plan and quota follow `auth.json`. Recent app builds also
 
 ## Side by side
 
-`account-switcher openai side <name>` opens one more Codex window for a saved account, with its own `CODEX_HOME` and data folder under `~/Library/Application Support/Codex-Side/<name>`. The engine leaves that window and its agents alone during a switch: an agent whose environment names another `CODEX_HOME`, or whose parent chain reaches a second copy, is not stopped. See [PROVIDERS.md](PROVIDERS.md#side-by-side-21).
+`account-switcher openai side <name>` opens one more Codex window for a saved account, with its own `CODEX_HOME` and data folder under `~/Library/Application Support/Codex-Side/<name>`, sharing Codex's thread databases through `CODEX_SQLITE_HOME`. The engine leaves that window and its agents alone during a switch: an agent whose environment names another `CODEX_HOME`, or whose parent chain reaches a second copy, is not stopped. `codex-account-switch switch <name>` refuses an account whose side window is open, or whose side window holds a newer login than the saved one. See [PROVIDERS.md](PROVIDERS.md#side-by-side-21).
 
 ## Known limitations
 

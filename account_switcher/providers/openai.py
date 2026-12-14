@@ -376,12 +376,39 @@ class OpenAI:
             private_dir(home)
             # The copy holds this login from now on; probes leave it alone while it runs.
             atomic(home / 'auth.json', (self.store / name / 'auth.json').read_bytes())
+            self._share_context(home)
             try:
+                # CODEX_SQLITE_HOME points the copy at Codex's own thread, memory and
+                # goal databases, so both windows list and continue the same chats.
+                # The app's automations stay in each window's own folder.
                 self._launch(side.CODEX_APP, app_dir, {'CODEX_HOME': str(home),
+                                                       'CODEX_SQLITE_HOME': str(self.codex_home),
                                                        'CODEX_ELECTRON_USER_DATA_PATH': str(app_dir)})
             except (OSError, subprocess.SubprocessError):
                 raise SafetyError('Codex could not be started. Check that it is in Applications.')
             return {'message': 'Opened %s side by side.' % (info.get('email') or name), 'name': name}
+
+    def _share_context(self, home):
+        """Give a side window Codex's own settings, instructions and skills.
+
+        Settings and instructions are copied fresh each time it opens; skills are
+        linked, so an edit in either place shows in both.
+        """
+        for item in ('config.toml', 'AGENTS.md'):
+            source = self.codex_home / item
+            if source.is_file() and not source.is_symlink():
+                atomic(home / item, source.read_bytes())
+        skills = self.codex_home / 'skills'
+        if not skills.is_dir() or skills.is_symlink():
+            return
+        mine = private_dir(home / 'skills')
+        for link in mine.iterdir():
+            if link.is_symlink() and not link.exists():
+                link.unlink()  # Our own link to a skill that was since removed.
+        for entry in skills.iterdir():
+            link = mine / entry.name
+            if not entry.name.startswith('.') and not os.path.lexists(link):
+                link.symlink_to(entry)
 
     def close_side(self, name):
         name_checked(name)

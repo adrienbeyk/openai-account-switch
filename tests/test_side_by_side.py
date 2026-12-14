@@ -3,7 +3,9 @@ import base64
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import time
@@ -20,6 +22,20 @@ from account_switcher.providers.openai import OpenAI
 import test_combined_switcher as tcs
 from test_accounts_v21 import token
 A, B = tcs.A, tcs.B
+ORG = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+ENGINE = ROOT / 'bin/codex-account-switch'
+
+
+def chat(n, activity, **extra):
+    sid = 'local_%08d-0000-4000-8000-000000000000' % n
+    return sid, dict({'sessionId': sid, 'cliSessionId': '%08d-1111-4111-8111-111111111111' % n,
+                      'lastActivityAt': activity, 'title': 'chat %d' % n}, **extra)
+
+
+def engine_function(name):
+    """One zsh function from the engine, to run it on its own."""
+    text = ENGINE.read_text()
+    return re.search(r'^%s\(\) \{.*?^\}' % name, text, re.S | re.M).group(0)
 
 
 class CodexSideTests(unittest.TestCase):
@@ -56,6 +72,24 @@ class CodexSideTests(unittest.TestCase):
         self.assertEqual(env['CODEX_HOME'], str(self.side_home))
         self.assertEqual(env['CODEX_ELECTRON_USER_DATA_PATH'], str(data))
         self.assertNotEqual(Path(env['CODEX_HOME']), self.home / '.codex')
+
+    def test_side_window_shares_chats_settings_and_skills(self):
+        main = self.home / '.codex'
+        (main / 'config.toml').write_text('model = "x"\n')
+        (main / 'AGENTS.md').write_text('house rules\n')
+        for skill in ('.system', 'review', 'gone'):
+            (main / 'skills' / skill).mkdir(parents=True)
+        self.p.open_side('home')
+        env = self.launched[0][1]
+        self.assertEqual(env['CODEX_SQLITE_HOME'], str(main))  # One thread list for both windows.
+        self.assertEqual((self.side_home / 'config.toml').read_text(), 'model = "x"\n')
+        self.assertEqual((self.side_home / 'AGENTS.md').read_text(), 'house rules\n')
+        links = self.side_home / 'skills'
+        self.assertEqual(sorted(p.name for p in links.iterdir()), ['gone', 'review'])
+        self.assertEqual(os.readlink(links / 'review'), str(main / 'skills/review'))
+        (main / 'skills/gone').rmdir()
+        self.p.open_side('home')                      # Not running: opens again.
+        self.assertEqual(sorted(p.name for p in links.iterdir()), ['review'])
 
     def test_the_account_in_use_never_opens_side_by_side(self):
         with self.assertRaisesRegex(SafetyError, 'using this account'):
@@ -182,6 +216,85 @@ class ClaudeSideTests(unittest.TestCase):
         self.handler.switch('personal')        # The panel's older name for A.
         self.assertEqual(read_json(self.env.config)['oauth:tokenCacheV2'], base64.b64encode(b'renewed-in-side').decode())
 
+    def chats(self):
+        """Claude (on B) has three chats; A's folder exists, as after any earlier use."""
+        main = self.env.data / 'claude-code-sessions' / B / ORG
+        main.mkdir(parents=True)
+        (self.env.data / 'claude-code-sessions' / A / ORG).mkdir(parents=True)
+        for n, activity, extra in ((1, 5, {'bridgeSessionIds': ['b-only'], 'interruptedUnseenResume': True}),
+                                   (2, 6, {'isArchived': True}), (3, 7, {})):
+            sid, row = chat(n, activity, **extra)
+            write_json(main / (sid + '.json'), row)
+        write_json(main / 'deleted_local_00000003-0000-4000-8000-000000000000.json', {})
+        write_json(main / 'scheduled-tasks.json', {'scheduledTasks': [{'id': 'nightly'}]})
+        return main, self.env.side_root / A[:8] / 'claude-code-sessions' / A / ORG
+
+    def test_a_side_window_opens_with_every_chat_but_nothing_resumes_by_itself(self):
+        self.setup_profiles(); self.make()
+        main, mine = self.chats()
+        self.assertEqual(self.handler.open_side(A)['chats'], 2)
+        one = read_json(mine / (chat(1, 0)[0] + '.json'))
+        self.assertEqual(one['cliSessionId'], chat(1, 0)[1]['cliSessionId'])   # Same transcript.
+        self.assertEqual(one['bridgeSessionIds'], [])                       # B's Remote Control stays with B.
+        self.assertNotIn('interruptedUnseenResume', one)
+        self.assertFalse((mine / (chat(3, 0)[0] + '.json')).exists())        # Deleted chats stay deleted.
+        self.assertFalse((mine / 'scheduled-tasks.json').exists())          # Schedules run in one window only.
+        self.assertEqual(read_json(mine / 'archived-sessions.idx')['archived'], [chat(2, 0)[0]])
+
+    def test_new_chats_reach_the_other_window_and_a_running_one_is_only_added_to(self):
+        self.setup_profiles(); self.make()
+        main, mine = self.chats()
+        self.handler.open_side(A)
+        self.copies = {A[:8]: [77]}
+        sid4, row4 = chat(4, 9)
+        write_json(mine / (sid4 + '.json'), row4)                           # Started in the side window.
+        sid5, row5 = chat(5, 9)
+        write_json(main / (sid5 + '.json'), row5)                           # Started in Claude.
+        sid1, row1 = chat(1, 8, title='renamed in Claude')
+        write_json(main / (sid1 + '.json'), row1)
+        self.handler.status()
+        self.assertEqual(read_json(main / (sid4 + '.json'))['title'], 'chat 4')
+        self.assertEqual(read_json(mine / (sid5 + '.json'))['title'], 'chat 5')
+        self.assertEqual(read_json(mine / (sid1 + '.json'))['title'], 'chat 1')  # Never rewritten while it runs.
+        self.copies = {}
+        self.handler.status()
+        self.handler.open_side(A)                                          # Reopening brings the newer record.
+        self.assertEqual(read_json(mine / (sid1 + '.json'))['title'], 'renamed in Claude')
+
+    def test_undo_refuses_a_login_a_side_copy_renewed_after_the_switch(self):
+        self.setup_profiles(); self.make()
+        self.handler.switch('personal')                                     # Claude: B -> A.
+        self.handler.open_side(B)
+        folder = self.env.side_root / B[:8]
+        self.copies = {B[:8]: [77]}
+        c = read_json(folder / 'config.json'); c['oauth:tokenCacheV2'] = base64.b64encode(b'renewed-B').decode()
+        write_json(folder / 'config.json', c)
+        self.handler.status()
+        self.copies = {}
+        with self.assertRaisesRegex(SafetyError, 'used side by side after the switch'):
+            self.handler.undo()
+        self.assertEqual(read_json(self.env.config)['lastKnownAccountUuid'], A)
+
+    def test_remove_refuses_while_the_accounts_folder_runs_under_any_login(self):
+        self.setup_profiles(); self.make()
+        self.handler.open_side(A)
+        folder = self.env.side_root / A[:8]
+        c = read_json(folder / 'config.json'); c['lastKnownAccountUuid'] = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+        write_json(folder / 'config.json', c)                               # Signed in to someone else there.
+        self.copies = {A[:8]: [77]}
+        with self.assertRaisesRegex(SafetyError, 'side-by-side'):
+            self.handler.remove(A)
+
+    def test_a_closed_copy_is_marked_saved_only_after_a_real_capture(self):
+        self.setup_profiles(); self.make()
+        self.handler.open_side(A)
+        self.copies = {}
+        with patch.object(anthropic_mod.Anthropic, '_track', return_value=False):
+            self.handler.status()
+        self.assertFalse(read_json(self.env.store / 'side.json')[A[:8]]['synced'])
+        self.handler.status()
+        self.assertTrue(read_json(self.env.store / 'side.json')[A[:8]]['synced'])
+
 
 class ReviewFixTests(unittest.TestCase):
     setUp = tcs.ClaudeTests.setUp
@@ -230,6 +343,13 @@ class ReviewFixTests(unittest.TestCase):
         self.assertIs(reading, anthropic_mod.BUSY)
         self.assertIsNone(cache.get('anthropic', identity))
 
+    def test_running_processes_leave_out_limit_checks(self):
+        comm = '  5 /Applications/Claude.app/Contents/MacOS/Claude\n  6 /Applications/Claude.app/Contents/MacOS/Claude\n'
+        args = '  5 /Applications/Claude.app/Contents/MacOS/Claude --print\n  6 /Applications/Claude.app/Contents/MacOS/Claude\n'
+        with patch.object(anthropic_mod.subprocess, 'check_output', side_effect=[comm, args]), \
+                patch.object(anthropic_mod, 'limit_checks', return_value={5}):
+            self.assertEqual(anthropic_mod.running_processes(), [6])
+
     def test_limit_checks_do_not_count_as_claude_running(self):
         marker = ' CLAUDE_CONFIG_DIR=' + str(Path.home() / '.ai-account-switcher/anthropic/usage') + '/x'
         table = '  5 /Applications/Claude.app/Contents/MacOS/Claude --print' + marker + '\n'
@@ -269,9 +389,53 @@ class ProcessHelperTests(unittest.TestCase):
                 (4, 0, exe + ' --user-data-dir=/elsewhere/app')]
         self.assertEqual(side.copies(app, Path(root), rows), {'home': [2]})
 
+    def test_a_chat_open_in_two_windows_is_found_through_its_parents(self):
+        app, root = Path('/Applications/Claude.app'), '/u/Library/Application Support/Claude-Side'
+        exe, cli = '/Applications/Claude.app/Contents/MacOS/Claude', '/x/claude.app/Contents/MacOS/claude'
+        one, two = '%s-1111-4111-8111-111111111111' % ('1' * 8), '%s-1111-4111-8111-111111111111' % ('2' * 8)
+        rows = [(1, 0, exe), (2, 0, exe + ' --user-data-dir=' + root + '/aaaaaaaa'),
+                (10, 1, 'disclaimer -- ' + cli + ' --resume=' + one), (11, 10, cli + ' --resume=' + one),
+                (12, 2, cli + ' --resume=' + one), (13, 1, cli + ' --resume=' + two), (14, 99, cli + ' --resume=' + two)]
+        self.assertEqual(side.shared_chats(app, Path(root), rows), [one])
+
+    def test_quit_never_signals_a_reused_pid(self):
+        tables = iter([[(4, 1, 'main'), (5, 4, 'helper')]] + [[(5, 1, 'someone else')]] * 10)
+        with patch.object(side, 'table', side_effect=lambda: next(tables)), \
+                patch.object(side.subprocess, 'run'), patch.object(side, 'alive', side_effect=lambda p: p != 4), \
+                patch.object(side.os, 'kill') as kill:
+            self.assertTrue(side.quit_copy([4], wait=1))
+        kill.assert_not_called()
+
     def test_descendants_follow_helpers(self):
         rows = [(2, 1, 'a'), (3, 2, 'b'), (4, 3, 'c'), (5, 1, 'd')]
         self.assertEqual(sorted(side.descendants([2], rows)), [3, 4])
+
+
+class EngineSideTests(unittest.TestCase):
+    def zsh(self, script, home, **env):
+        return subprocess.run(['/bin/zsh', '-f', '-c', script], capture_output=True, text=True,
+                              env={'HOME': str(home), 'PATH': '/usr/bin:/bin', **env})
+
+    def test_take_lock_creates_its_lock_file(self):
+        with tempfile.TemporaryDirectory() as t:
+            state = Path(t) / 'state'
+            r = self.zsh('err() { print -u2 -- "$*"; exit 1 }\n%s\ntake_lock && print taken' % engine_function('take_lock'),
+                         t, ACCOUNT_SWITCHER_STATE=str(state))
+            self.assertEqual(r.stdout.strip(), 'taken', r.stderr)
+            self.assertEqual((state / '.lock').stat().st_mode & 0o777, 0o600)
+
+    def test_switch_refuses_a_login_renewed_in_a_side_window(self):
+        with tempfile.TemporaryDirectory() as t:
+            store, side_home = Path(t) / 'store', Path(t) / 'Library/Application Support/Codex-Side/home/codex'
+            (store / 'home').mkdir(parents=True); side_home.mkdir(parents=True)
+            (store / 'home/auth.json').write_text('{}')
+            (side_home / 'auth.json').write_text('{}')
+            old = time.time() - 60
+            os.utime(store / 'home/auth.json', (old, old))
+            script = 'err() { print -u2 -- "$*"; exit 1 }\nSTORE=%s\n%s\nside_guard home && print ok' % (store, engine_function('side_guard'))
+            r = self.zsh(script, t)
+            self.assertIn('newer login', r.stderr)
+            self.assertEqual(self.zsh(script, t, ACCOUNT_SWITCHER_LOCK_HELD='1').stdout.strip(), 'ok')
 
 
 if __name__ == '__main__':

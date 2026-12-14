@@ -11,7 +11,7 @@ Use GitHub's **Report a vulnerability** button on the repository's Security tab.
 - Codex: `~/.codex/auth.json` (swapped during a switch) and saved copies in `~/.codex-accounts/<name>/auth.json`, mode 600 in a 700 folder.
 - Claude Desktop: three settings in `~/Library/Application Support/Claude/config.json` and its `Cookies` database. The token settings are already encrypted by Claude with a key in your Keychain; this app copies them as opaque bytes and never decrypts them. Saved copies live in `~/.ai-account-switcher/anthropic`, private to your user.
 - Usage readings are cached in `~/.ai-account-switcher/usage.json` (plans, percentages, reset times, emails; no tokens).
-- Side-by-side windows keep their own copy of one account's login in `~/Library/Application Support/Codex-Side/<name>/codex/auth.json` (mode 600) or `~/Library/Application Support/Claude-Side/<account>` (encrypted, as Claude stores it). Removing the account moves that copy to the Trash.
+- Side-by-side windows keep their own copy of one account's login in `~/Library/Application Support/Codex-Side/<name>/codex/auth.json` (mode 600) or `~/Library/Application Support/Claude-Side/<account>` (encrypted, as Claude stores it). Removing the account moves that copy to the Trash. A Codex side folder also holds a copy of `~/.codex/config.toml` and `AGENTS.md`; a Claude side folder holds copies of your Code chat records (not transcripts).
 
 ## Guarantees the code keeps
 

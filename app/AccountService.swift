@@ -262,8 +262,8 @@ final class AccountModel: ObservableObject {
 
     static func sideNote(_ provider: Provider) -> String {
         provider == .openai
-            ? "A second Codex window opens, signed in to this account with its saved login. It keeps its own chat list and starts with default settings. While it is open, the main Codex cannot switch to this account. Close it from here or from its own menu."
-            : "A second Claude window opens, signed in to this account with its saved login. It keeps its own Code chat list. Claude in Chrome works only in the main window. Don't open the same project in both windows. If Claude updates, reopen the side window from here."
+            ? "A second Codex window opens, signed in to this account with its saved login. It lists and continues the same chats as the main Codex, with your settings, instructions and skills. The first time, Codex asks a few setup questions. Keep each chat open in one window at a time. While it is open, the main Codex can't switch to this account."
+            : "A second Claude window opens, signed in to this account with its saved login and all of your Code chats. Each chat continues from its latest turn. Keep each chat open in one window at a time; the panel warns if one is open in both. Chats started in one window show in the other the next time it opens. Claude in Chrome and scheduled tasks stay in the main window."
     }
 
     func signInAgain(_ profile: AccountProfile) {

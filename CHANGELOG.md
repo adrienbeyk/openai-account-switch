@@ -5,6 +5,7 @@
 - New panel in place of the menu: an OpenAI section and an Anthropic section, one row per account with its email, plan, a bar of what is left of each limit, the reset time and the reading's age. Click a row to select it; Switch, Refresh and Remove appear there. **+** and **↻** in each section header.
 - Live limits from each provider's own tool: `codex app-server` for Codex (the login in use is read without its refresh token, so the running app's login is never renewed or disturbed) and Claude Code's usage report for Claude (**Connect** once per account), with Claude Desktop's own usage record as a fallback. Old readings are drawn in gray; windows whose reset time has passed show as renewed.
 - Open Side by Side: any saved account you are not using opens in one more Codex or Claude window, already signed in with its saved login. While it is open it can't be switched to or removed; its renewed login is saved back when it closes.
+- Side windows bring your chats. Codex windows share Codex's thread database, settings, instructions and skills. Claude windows open with every Code chat (each continues from its latest turn) and exchange newly started chats with the main window. The panel warns when one Claude chat is open in two windows.
 - Claude reset times: a clear "Reset times need a one-time sign-in" line with **Sign In…** replaces "Connect Limits", and a newly added Claude account is offered it right away.
 - Remove an account (its saved login goes to the Trash; the account in use is refused).
 - Add Codex Account works with current Codex builds, whose command-line tool moved inside the app. New accounts are named after their email.
@@ -13,6 +14,8 @@
 - The Codex engine takes the same lock as the app, so a limit check never renews a login while a terminal switch installs it.
 - Claude: tidying old copies can no longer undo a finished switch; the sidebar layout is journaled before it changes; usage checks never count as Claude running and never race a sign-in.
 - Leftover temporary folders from an interrupted check or sign-in are removed after an hour.
+- Undo refuses to restore a Claude login that a side window renewed after the switch (Switch uses the newest one), and a terminal switch refuses a Codex account that is open side by side or has a newer login from it.
+- The engine creates its lock file when it is missing, so a command-line-only install can switch.
 - Faster, steadier refresh: once a minute and when the panel opens, instead of every 10 seconds.
 - Release disk image, Homebrew cask (this repository is the tap), CI and release workflows.
 - Requires macOS 13.
