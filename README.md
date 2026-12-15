@@ -5,8 +5,8 @@
 <h1 align="center">AI Subscription Manager</h1>
 
 <p align="center">
-  <b>Use multiple OpenAI and Anthropic subscriptions at the same time, on the same Mac,<br>with the same history, context and settings.</b><br>
-  No more switching accounts and losing context.
+  <b>Run your work and personal Claude and Codex accounts side by side on one Mac,<br>with the same history, context and settings, and every plan's limits in the menu bar.</b><br>
+  No more logging out and losing context. Free and open source. Not affiliated with OpenAI or Anthropic.
 </p>
 
 <p align="center">

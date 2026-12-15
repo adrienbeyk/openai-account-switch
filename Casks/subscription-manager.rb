@@ -7,7 +7,7 @@ cask "subscription-manager" do
 
   url "https://github.com/adrienbeyk/openai-anthropic-subscription-manager/releases/download/v#{version}/SubscriptionManager.dmg"
   name "AI Subscription Manager"
-  desc "Switch between and use several OpenAI and Anthropic subscriptions"
+  desc "Run several Claude and Codex accounts side by side and see their limits"
   homepage "https://github.com/adrienbeyk/openai-anthropic-subscription-manager"
 
   depends_on macos: :ventura
