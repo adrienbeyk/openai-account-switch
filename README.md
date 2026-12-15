@@ -26,7 +26,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/hero.png" width="100%" alt="Many subscriptions, same context: four OpenAI and Anthropic accounts running at the same time on one Mac, all sharing one history, context and settings.">
+  <img src="docs/demo.gif" width="100%" alt="21-second demo: a work Codex window, then the menu bar panel. Clicking the personal account and Open Side by Side opens a second Codex window on the personal plan, with the same chats, and the panel shows every plan's limits and when they reset.">
+  <br><sub>21-second demo with example accounts. The Codex windows are recreated so no real chats are shown; the panel is drawn by the app itself.</sub>
 </p>
 
 ## Why
@@ -34,6 +35,10 @@
 You pay for more than one AI plan: a work account and a personal one, or OpenAI and Anthropic both. Until now, using another account meant signing out, signing in again, and leaving your chats and context behind.
 
 AI Subscription Manager keeps every account one click away and lets them run **at the same time**, each in its own window, **on the same Mac**, with **the same history, context and settings**. Pick up any chat where you left off, on any account.
+
+<p align="center">
+  <img src="docs/hero.png" width="100%" alt="Many subscriptions, same context: four OpenAI and Anthropic accounts running at the same time on one Mac, all sharing one history, context and settings.">
+</p>
 
 ## How it works
 
